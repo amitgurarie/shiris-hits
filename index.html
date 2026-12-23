@@ -1,0 +1,1099 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Shiri’s Hits — נגן QR עיוור</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700;800;900&family=Inter:wght@600;800;900&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-deep: #090814;
+      --accent-pink: #ec4899;
+      --accent-violet: #8b5cf6;
+      --accent-cyan: #22d3ee;
+    }
+
+    body {
+      font-family: 'Heebo', 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: var(--bg-deep);
+      background-image:
+        radial-gradient(circle at 15% 15%, rgba(236, 72, 153, 0.16), transparent 42%),
+        radial-gradient(circle at 85% 20%, rgba(139, 92, 246, 0.18), transparent 45%),
+        radial-gradient(circle at 50% 90%, rgba(34, 211, 238, 0.10), transparent 50%);
+      color: #f8fafc;
+      min-height: 100vh;
+      overflow-x: hidden;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .brand-font {
+      font-family: 'Inter', 'Heebo', sans-serif;
+      letter-spacing: -0.02em;
+    }
+
+    .glass-card {
+      background: rgba(20, 18, 38, 0.72);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+    }
+
+    /* Spinning Mystery Vinyl */
+    .vinyl-disc {
+      background:
+        radial-gradient(circle at center, #11101d 0%, #11101d 27%, transparent 27.5%),
+        repeating-radial-gradient(
+          circle at center,
+          #181828 0px,
+          #181828 2px,
+          #0d0d17 3px,
+          #0d0d17 5px
+        );
+      box-shadow:
+        0 0 0 3px rgba(255, 255, 255, 0.08),
+        0 20px 45px rgba(0, 0, 0, 0.65),
+        0 0 40px rgba(236, 72, 153, 0.22);
+      position: relative;
+    }
+
+    .vinyl-disc::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: 9999px;
+      background: conic-gradient(
+        from 20deg,
+        transparent 0deg,
+        rgba(255, 255, 255, 0.09) 35deg,
+        transparent 75deg,
+        transparent 180deg,
+        rgba(255, 255, 255, 0.07) 215deg,
+        transparent 255deg
+      );
+      pointer-events: none;
+    }
+
+    @keyframes spinVinyl {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+
+    .vinyl-spinning {
+      animation: spinVinyl 6s linear infinite;
+    }
+
+    .vinyl-paused {
+      animation: spinVinyl 6s linear infinite;
+      animation-play-state: paused;
+    }
+
+    /* Scanner Laser Animation */
+    @keyframes scanLine {
+      0%, 100% { top: 12%; opacity: 0.9; }
+      50% { top: 84%; opacity: 1; }
+    }
+
+    .scanner-laser {
+      animation: scanLine 2.4s ease-in-out infinite;
+    }
+
+    /* Equalizer Bars */
+    @keyframes eqBounce {
+      0%, 100% { transform: scaleY(0.25); }
+      50% { transform: scaleY(1); }
+    }
+
+    .eq-bar {
+      transform-origin: bottom;
+      animation: eqBounce 0.8s ease-in-out infinite;
+    }
+
+    .eq-paused .eq-bar {
+      animation-play-state: paused;
+      transform: scaleY(0.22);
+    }
+
+    /* Pulse ring when playing */
+    @keyframes pulseGlow {
+      0%, 100% { transform: scale(1); opacity: 0.45; }
+      50% { transform: scale(1.07); opacity: 0.8; }
+    }
+
+    .playing-glow {
+      animation: pulseGlow 2.2s ease-in-out infinite;
+    }
+
+    /* Reveal Card Entrance */
+    @keyframes revealPop {
+      0% { opacity: 0; transform: scale(0.92) translateY(8px); }
+      100% { opacity: 1; transform: scale(1) translateY(0); }
+    }
+
+    .reveal-animate {
+      animation: revealPop 0.35s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+  </style>
+</head>
+<body class="flex flex-col items-center justify-between px-4 py-5 sm:py-8">
+
+  <!-- Hidden reusable HTML5 Audio element -->
+  <audio id="blindAudio" playsinline preload="auto" crossorigin="anonymous"></audio>
+
+  <!-- Main Container -->
+  <div class="w-full max-w-md mx-auto flex flex-col gap-5">
+
+    <!-- Header -->
+    <header class="flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-pink-500 via-purple-500 to-cyan-400 p-[2px] shadow-lg shadow-pink-500/25">
+          <div class="w-full h-full rounded-[14px] bg-[#110f24] flex items-center justify-center">
+            <i data-lucide="disc-3" class="w-6 h-6 text-pink-400"></i>
+          </div>
+        </div>
+        <div>
+          <h1 class="brand-font text-2xl font-black tracking-tight bg-gradient-to-l from-pink-400 via-purple-300 to-cyan-300 bg-clip-text text-transparent" dir="ltr">
+            Shiri’s Hits
+          </h1>
+          <p class="text-xs text-slate-400 font-medium">סרוק QR • הקשב • נחש בלי ספוילרים</p>
+        </div>
+      </div>
+
+      <!-- Blind Mode & Round Counter Pill -->
+      <div class="flex items-center gap-2">
+        <div id="roundBadge" class="hidden px-3 py-1.5 rounded-full bg-white/5 border border-white/10 text-xs font-bold text-purple-200">
+          שיר #<span id="roundNumber">0</span>
+        </div>
+        <div id="privacyBadge" class="px-2.5 py-1.5 rounded-full bg-emerald-500/15 border border-emerald-400/30 flex items-center gap-1.5" title="מצב עיוור: שם השיר והאמן מוסתרים עד לחשיפה">
+          <i id="privacyIcon" data-lucide="eye-off" class="w-3.5 h-3.5 text-emerald-400"></i>
+          <span id="privacyText" class="text-[11px] font-bold text-emerald-300">מוסתר</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Stage Card -->
+    <main class="glass-card rounded-3xl p-5 sm:p-6 flex flex-col gap-5 relative overflow-hidden">
+
+      <!-- Status Toast Banner (inline, never shows song info) -->
+      <div id="statusBanner" class="hidden rounded-2xl px-4 py-3 text-sm font-medium flex items-center gap-2.5 border transition-all">
+        <i id="statusIcon" data-lucide="info" class="w-4 h-4 shrink-0"></i>
+        <span id="statusText"></span>
+      </div>
+
+      <!-- VIEW 1: CAMERA QR SCANNER -->
+      <section id="viewCamera" class="flex flex-col items-center gap-4">
+        <div class="relative w-full aspect-square max-w-[320px] rounded-3xl overflow-hidden bg-[#0c0a1a] border border-white/10 shadow-inner flex items-center justify-center">
+          <video id="cameraVideo" class="w-full h-full object-cover hidden" playsinline muted></video>
+          <canvas id="qrCanvas" class="hidden"></canvas>
+
+          <!-- Idle Camera Placeholder -->
+          <div id="cameraIdle" class="flex flex-col items-center justify-center text-center p-6 gap-4">
+            <div class="w-20 h-20 rounded-full bg-gradient-to-br from-pink-500/20 to-purple-600/20 border border-pink-400/30 flex items-center justify-center">
+              <i data-lucide="qr-code" class="w-10 h-10 text-pink-400"></i>
+            </div>
+            <div class="space-y-1">
+              <h2 class="text-lg font-extrabold text-white">מוכנים לסרוק שיר?</h2>
+              <p class="text-xs text-slate-400 leading-relaxed">
+                לחצו להפעלת המצלמה. ברגע שייקלט קוד QR של ספוטיפיי — השיר יתנגן אוטומטית בלי לחשוף מהו.
+              </p>
+            </div>
+          </div>
+
+          <!-- Active Scanner Overlay Frame -->
+          <div id="scannerOverlay" class="hidden absolute inset-0 pointer-events-none flex items-center justify-center">
+            <div class="relative w-56 h-56">
+              <!-- Neon Corners -->
+              <div class="absolute top-0 right-0 w-9 h-9 border-t-4 border-r-4 border-pink-400 rounded-tr-2xl"></div>
+              <div class="absolute top-0 left-0 w-9 h-9 border-t-4 border-l-4 border-pink-400 rounded-tl-2xl"></div>
+              <div class="absolute bottom-0 right-0 w-9 h-9 border-b-4 border-r-4 border-cyan-400 rounded-br-2xl"></div>
+              <div class="absolute bottom-0 left-0 w-9 h-9 border-b-4 border-l-4 border-cyan-400 rounded-bl-2xl"></div>
+              <!-- Laser Line -->
+              <div class="scanner-laser absolute left-2 right-2 h-0.5 bg-gradient-to-r from-transparent via-pink-400 to-transparent shadow-[0_0_12px_#ec4899]"></div>
+            </div>
+            <div class="absolute bottom-3 inset-x-0 flex justify-center">
+              <span class="px-3 py-1 rounded-full bg-black/65 backdrop-blur-md text-[11px] font-bold text-slate-200 border border-white/10">
+                כוונו את המצלמה אל קוד ה-QR
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Camera Action Buttons -->
+        <div class="w-full flex items-center gap-2.5">
+          <button id="btnStartCamera" type="button" class="flex-1 py-3.5 px-5 rounded-2xl bg-gradient-to-r from-pink-500 via-fuchsia-500 to-purple-600 hover:brightness-110 active:scale-[0.98] transition-all font-extrabold text-white shadow-lg shadow-pink-500/25 flex items-center justify-center gap-2">
+            <i data-lucide="scan-line" class="w-5 h-5"></i>
+            <span id="btnStartCameraLabel">הפעל מצלמה לסריקה</span>
+          </button>
+          <button id="btnFlipCamera" type="button" class="hidden p-3.5 rounded-2xl bg-white/10 hover:bg-white/15 active:scale-95 transition-all text-white border border-white/10" title="החלף מצלמה">
+            <i data-lucide="refresh-cw" class="w-5 h-5"></i>
+          </button>
+        </div>
+      </section>
+
+      <!-- VIEW 2: LOADING STATE (Blind) -->
+      <section id="viewLoading" class="hidden py-10 flex-col items-center justify-center text-center gap-4">
+        <div class="relative w-20 h-20 flex items-center justify-center">
+          <div class="absolute inset-0 rounded-full border-4 border-purple-500/20 border-t-pink-500 animate-spin"></div>
+          <i data-lucide="music" class="w-8 h-8 text-pink-400"></i>
+        </div>
+        <div class="space-y-1">
+          <p class="text-base font-extrabold text-white">טוען את השיר המסתורי...</p>
+          <p class="text-xs text-slate-400">הניגון יתחיל אוטומטית בעוד רגע</p>
+        </div>
+      </section>
+
+      <!-- VIEW 3: BLIND MYSTERY PLAYER + OPTIONAL REVEAL -->
+      <section id="viewPlayer" class="hidden flex-col items-center gap-5">
+
+        <!-- HIDDEN MYSTERY VISUAL (Default) -->
+        <div id="mysteryVisual" class="flex flex-col items-center gap-4 w-full">
+          <div class="relative flex items-center justify-center my-2">
+            <div id="vinylGlow" class="playing-glow absolute -inset-3 rounded-full bg-gradient-to-tr from-pink-500/35 via-purple-500/30 to-cyan-400/30 blur-xl"></div>
+            <div id="vinylDisc" class="vinyl-disc vinyl-spinning w-52 h-52 sm:w-56 sm:h-56 rounded-full flex items-center justify-center">
+              <div class="w-20 h-20 rounded-full bg-gradient-to-br from-pink-500 via-purple-600 to-indigo-700 border-4 border-[#0e0d1a] flex flex-col items-center justify-center shadow-inner z-10">
+                <span class="text-2xl font-black text-white leading-none">?</span>
+                <span class="brand-font text-[8px] font-extrabold uppercase tracking-widest text-pink-100/90 mt-0.5" dir="ltr">Shiri’s</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="flex flex-col items-center gap-2 text-center">
+            <div id="eqContainer" class="flex items-end justify-center gap-1 h-7">
+              <span class="eq-bar w-1.5 h-full rounded-full bg-pink-400" style="animation-delay: 0.05s;"></span>
+              <span class="eq-bar w-1.5 h-full rounded-full bg-fuchsia-400" style="animation-delay: 0.25s;"></span>
+              <span class="eq-bar w-1.5 h-full rounded-full bg-purple-400" style="animation-delay: 0.12s;"></span>
+              <span class="eq-bar w-1.5 h-full rounded-full bg-indigo-400" style="animation-delay: 0.35s;"></span>
+              <span class="eq-bar w-1.5 h-full rounded-full bg-cyan-400" style="animation-delay: 0.18s;"></span>
+              <span class="eq-bar w-1.5 h-full rounded-full bg-purple-400" style="animation-delay: 0.42s;"></span>
+              <span class="eq-bar w-1.5 h-full rounded-full bg-pink-400" style="animation-delay: 0.28s;"></span>
+            </div>
+            <h2 id="playerHeading" class="text-xl font-black text-white">שיר מסתורי מתנגן...</h2>
+            <p class="text-xs text-slate-400">הקשיבו טוב — כל פרטי השיר מוסתרים</p>
+          </div>
+        </div>
+
+        <!-- REVEALED SONG CARD (Shown ONLY after clicking Reveal) -->
+        <div id="revealedVisual" class="hidden reveal-animate w-full flex-col items-center gap-4 text-center">
+          <div class="relative">
+            <div class="absolute -inset-2 rounded-3xl bg-gradient-to-tr from-pink-500/35 via-purple-500/30 to-cyan-400/30 blur-lg"></div>
+            <div class="relative w-52 h-52 sm:w-56 sm:h-56 rounded-3xl overflow-hidden border border-white/15 bg-[#121024] shadow-2xl flex items-center justify-center">
+              <img id="revealCover" src="" alt="עטיפת האלבום" class="w-full h-full object-cover hidden" />
+              <div id="revealCoverFallback" class="flex flex-col items-center justify-center gap-2 text-slate-400">
+                <i data-lucide="disc-3" class="w-14 h-14 text-pink-400/70"></i>
+                <span class="text-xs font-semibold">אין עטיפה זמינה</span>
+              </div>
+            </div>
+            <!-- Release Year Badge -->
+            <div class="absolute -bottom-3 left-1/2 -translate-x-1/2 px-4 py-1 rounded-full bg-gradient-to-r from-amber-400 to-pink-500 text-slate-950 font-black text-base shadow-lg border-2 border-[#141226]" dir="ltr">
+              <span id="revealYear">—</span>
+            </div>
+          </div>
+
+          <div class="pt-2 space-y-1 max-w-full px-2">
+            <h2 id="revealTitle" class="text-xl sm:text-2xl font-black text-white leading-snug break-words">—</h2>
+            <p id="revealArtist" class="text-sm sm:text-base font-bold text-purple-300 break-words">—</p>
+          </div>
+        </div>
+
+        <!-- Autoplay Tap Fallback (only visible if browser blocks autoplay) -->
+        <button id="btnManualTapFallback" type="button" class="hidden w-full py-3.5 px-5 rounded-2xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-sm shadow-lg shadow-amber-500/25 flex items-center justify-center gap-2 animate-pulse">
+          <i data-lucide="volume-2" class="w-5 h-5"></i>
+          <span>הדפדפן ביקש אישור שמע — הקישו להשמעה</span>
+        </button>
+
+        <!-- Progress Bar (0:00 / 0:30) -->
+        <div class="w-full space-y-1.5">
+          <div class="w-full h-2 rounded-full bg-white/10 overflow-hidden" dir="ltr">
+            <div id="progressBar" class="h-full w-0 rounded-full bg-gradient-to-r from-pink-500 via-purple-500 to-cyan-400 transition-[width] duration-150"></div>
+          </div>
+          <div class="flex items-center justify-between text-[11px] font-semibold text-slate-400" dir="ltr">
+            <span id="timeCurrent">0:00</span>
+            <span id="timeDuration">0:30</span>
+          </div>
+        </div>
+
+        <!-- Playback Controls -->
+        <div class="w-full grid grid-cols-3 gap-2.5">
+          <button id="btnRestart" type="button" class="py-3 px-3 rounded-2xl bg-white/10 hover:bg-white/15 active:scale-95 transition-all flex flex-col items-center justify-center gap-1 text-slate-200 border border-white/10">
+            <i data-lucide="rotate-ccw" class="w-5 h-5"></i>
+            <span class="text-[11px] font-bold">מההתחלה</span>
+          </button>
+
+          <button id="btnPlayPause" type="button" class="py-3 px-3 rounded-2xl bg-white/15 hover:bg-white/20 active:scale-95 transition-all flex flex-col items-center justify-center gap-1 text-white border border-white/15">
+            <i id="playPauseIcon" data-lucide="pause" class="w-5 h-5"></i>
+            <span id="playPauseLabel" class="text-[11px] font-bold">השהה</span>
+          </button>
+
+          <button id="btnLoopToggle" type="button" class="py-3 px-3 rounded-2xl bg-purple-500/25 hover:bg-purple-500/35 active:scale-95 transition-all flex flex-col items-center justify-center gap-1 text-purple-200 border border-purple-400/40">
+            <i data-lucide="repeat" class="w-5 h-5"></i>
+            <span id="loopLabel" class="text-[11px] font-bold">לופ: פעיל</span>
+          </button>
+        </div>
+
+        <!-- Reveal Song Button -->
+        <button id="btnRevealToggle" type="button" class="w-full py-3.5 px-5 rounded-2xl bg-cyan-500/15 hover:bg-cyan-500/25 active:scale-[0.98] transition-all font-extrabold text-sm text-cyan-200 border border-cyan-400/35 flex items-center justify-center gap-2">
+          <i id="revealBtnIcon" data-lucide="eye" class="w-5 h-5"></i>
+          <span id="revealBtnLabel">חשוף את השיר</span>
+        </button>
+
+        <!-- Primary Action: Scan Next Song -->
+        <button id="btnScanNext" type="button" class="w-full py-4 px-6 rounded-2xl bg-gradient-to-r from-pink-500 via-fuchsia-500 to-purple-600 hover:brightness-110 active:scale-[0.98] transition-all font-extrabold text-base text-white shadow-lg shadow-pink-500/25 flex items-center justify-center gap-2">
+          <i data-lucide="qr-code" class="w-5 h-5"></i>
+          <span>סרוק שיר הבא</span>
+        </button>
+      </section>
+
+    </main>
+
+    <!-- Footer Tip -->
+    <footer class="text-center text-[11px] text-slate-500 px-2 leading-relaxed">
+      Shiri’s Hits מנגן תצוגה מקדימה של 30 שניות אוטומטית עם הסריקה, ומסתיר את פרטי השיר עד שתלחצו על חשיפה.
+    </footer>
+
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // Tiny silent WAV used to unlock HTML5 Audio on first user tap
+      const SILENT_WAV = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
+
+      // App State
+      const state = {
+        isScanning: false,
+        isLoading: false,
+        isPlayingView: false,
+        isRevealed: false,
+        currentTrack: null, // { title, artist, year, coverUrl } — never rendered until revealed
+        facingMode: 'environment',
+        stream: null,
+        rafId: null,
+        audioUnlocked: false,
+        audioCtx: null,
+        loopEnabled: true,
+        roundCount: 0,
+        lastScannedText: '',
+        lastScannedAt: 0
+      };
+
+      // DOM Elements
+      const el = {
+        audio: document.getElementById('blindAudio'),
+        roundBadge: document.getElementById('roundBadge'),
+        roundNumber: document.getElementById('roundNumber'),
+        privacyBadge: document.getElementById('privacyBadge'),
+        privacyIcon: document.getElementById('privacyIcon'),
+        privacyText: document.getElementById('privacyText'),
+        statusBanner: document.getElementById('statusBanner'),
+        statusIcon: document.getElementById('statusIcon'),
+        statusText: document.getElementById('statusText'),
+        viewCamera: document.getElementById('viewCamera'),
+        viewLoading: document.getElementById('viewLoading'),
+        viewPlayer: document.getElementById('viewPlayer'),
+        cameraVideo: document.getElementById('cameraVideo'),
+        qrCanvas: document.getElementById('qrCanvas'),
+        cameraIdle: document.getElementById('cameraIdle'),
+        scannerOverlay: document.getElementById('scannerOverlay'),
+        btnStartCamera: document.getElementById('btnStartCamera'),
+        btnStartCameraLabel: document.getElementById('btnStartCameraLabel'),
+        btnFlipCamera: document.getElementById('btnFlipCamera'),
+        mysteryVisual: document.getElementById('mysteryVisual'),
+        revealedVisual: document.getElementById('revealedVisual'),
+        revealCover: document.getElementById('revealCover'),
+        revealCoverFallback: document.getElementById('revealCoverFallback'),
+        revealYear: document.getElementById('revealYear'),
+        revealTitle: document.getElementById('revealTitle'),
+        revealArtist: document.getElementById('revealArtist'),
+        vinylDisc: document.getElementById('vinylDisc'),
+        vinylGlow: document.getElementById('vinylGlow'),
+        eqContainer: document.getElementById('eqContainer'),
+        playerHeading: document.getElementById('playerHeading'),
+        btnManualTapFallback: document.getElementById('btnManualTapFallback'),
+        progressBar: document.getElementById('progressBar'),
+        timeCurrent: document.getElementById('timeCurrent'),
+        timeDuration: document.getElementById('timeDuration'),
+        btnRestart: document.getElementById('btnRestart'),
+        btnPlayPause: document.getElementById('btnPlayPause'),
+        playPauseIcon: document.getElementById('playPauseIcon'),
+        playPauseLabel: document.getElementById('playPauseLabel'),
+        btnLoopToggle: document.getElementById('btnLoopToggle'),
+        loopLabel: document.getElementById('loopLabel'),
+        btnRevealToggle: document.getElementById('btnRevealToggle'),
+        revealBtnIcon: document.getElementById('revealBtnIcon'),
+        revealBtnLabel: document.getElementById('revealBtnLabel'),
+        btnScanNext: document.getElementById('btnScanNext')
+      };
+
+      const canvasCtx = el.qrCanvas.getContext('2d', { willReadFrequently: true });
+
+      function refreshIcons() {
+        if (window.lucide && typeof window.lucide.createIcons === 'function') {
+          window.lucide.createIcons();
+        }
+      }
+
+      // Show inline status banner (never displays song details)
+      function showStatus(message, type) {
+        el.statusText.textContent = message;
+        el.statusBanner.classList.remove(
+          'hidden',
+          'bg-rose-500/15', 'border-rose-400/35', 'text-rose-200',
+          'bg-emerald-500/15', 'border-emerald-400/35', 'text-emerald-200',
+          'bg-purple-500/15', 'border-purple-400/35', 'text-purple-200'
+        );
+
+        let iconName = 'info';
+        if (type === 'error') {
+          el.statusBanner.classList.add('bg-rose-500/15', 'border-rose-400/35', 'text-rose-200');
+          iconName = 'alert-circle';
+        } else if (type === 'success') {
+          el.statusBanner.classList.add('bg-emerald-500/15', 'border-emerald-400/35', 'text-emerald-200');
+          iconName = 'check-circle-2';
+        } else {
+          el.statusBanner.classList.add('bg-purple-500/15', 'border-purple-400/35', 'text-purple-200');
+        }
+
+        el.statusIcon.setAttribute('data-lucide', iconName);
+        refreshIcons();
+      }
+
+      function hideStatus() {
+        el.statusBanner.classList.add('hidden');
+      }
+
+      // Unlock Web Audio & HTML5 Audio on first user interaction so scanned songs auto-play
+      function unlockAudio() {
+        if (!state.audioCtx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) {
+            try {
+              state.audioCtx = new AudioCtx();
+            } catch (e) {
+              // ignore
+            }
+          }
+        }
+        if (state.audioCtx && state.audioCtx.state === 'suspended') {
+          state.audioCtx.resume().catch(function () {});
+        }
+
+        if (!state.audioUnlocked) {
+          el.audio.src = SILENT_WAV;
+          const playPromise = el.audio.play();
+          if (playPromise && typeof playPromise.then === 'function') {
+            playPromise.then(function () {
+              el.audio.pause();
+              el.audio.currentTime = 0;
+              state.audioUnlocked = true;
+            }).catch(function () {
+              // Will still try playing when track loads
+            });
+          }
+        }
+      }
+
+      // Subtle scan-success chime (Web Audio API)
+      function playScanChime() {
+        if (!state.audioCtx) return;
+        try {
+          const now = state.audioCtx.currentTime;
+          const osc = state.audioCtx.createOscillator();
+          const gain = state.audioCtx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(587.33, now);
+          osc.frequency.exponentialRampToValueAtTime(880, now + 0.11);
+          gain.gain.setValueAtTime(0.001, now);
+          gain.gain.exponentialRampToValueAtTime(0.14, now + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+          osc.connect(gain);
+          gain.connect(state.audioCtx.destination);
+          osc.start(now);
+          osc.stop(now + 0.24);
+        } catch (e) {
+          // ignore chime errors
+        }
+      }
+
+      // Mask MediaSession metadata so lock screen / car display never spoils the song
+      function maskMediaSession() {
+        if ('mediaSession' in navigator && typeof window.MediaMetadata === 'function') {
+          try {
+            navigator.mediaSession.metadata = new MediaMetadata({
+              title: 'שיר מסתורי #' + state.roundCount,
+              artist: 'Shiri’s Hits',
+              album: 'מצב עיוור'
+            });
+          } catch (e) {
+            // ignore
+          }
+        }
+      }
+
+      // Update hidden vs revealed UI inside Player
+      function updateRevealUI() {
+        if (state.isRevealed && state.currentTrack) {
+          el.revealTitle.textContent = state.currentTrack.title || 'לא ידוע';
+          el.revealArtist.textContent = state.currentTrack.artist || 'אמן לא ידוע';
+          el.revealYear.textContent = state.currentTrack.year || '—';
+
+          if (state.currentTrack.coverUrl) {
+            el.revealCover.src = state.currentTrack.coverUrl;
+            el.revealCover.classList.remove('hidden');
+            el.revealCoverFallback.classList.add('hidden');
+          } else {
+            el.revealCover.removeAttribute('src');
+            el.revealCover.classList.add('hidden');
+            el.revealCoverFallback.classList.remove('hidden');
+          }
+
+          el.mysteryVisual.classList.add('hidden');
+          el.mysteryVisual.classList.remove('flex');
+          el.revealedVisual.classList.remove('hidden');
+          el.revealedVisual.classList.add('flex');
+
+          el.revealBtnIcon.setAttribute('data-lucide', 'eye-off');
+          el.revealBtnLabel.textContent = 'הסתר שוב';
+          el.btnRevealToggle.className = 'w-full py-3.5 px-5 rounded-2xl bg-white/10 hover:bg-white/15 active:scale-[0.98] transition-all font-extrabold text-sm text-slate-200 border border-white/15 flex items-center justify-center gap-2';
+
+          el.privacyBadge.className = 'px-2.5 py-1.5 rounded-full bg-amber-500/15 border border-amber-400/35 flex items-center gap-1.5';
+          el.privacyIcon.setAttribute('data-lucide', 'eye');
+          el.privacyIcon.setAttribute('class', 'w-3.5 h-3.5 text-amber-300');
+          el.privacyText.textContent = 'נחשף';
+          el.privacyText.className = 'text-[11px] font-bold text-amber-200';
+        } else {
+          // Clear DOM nodes so nothing leaks
+          el.revealTitle.textContent = '—';
+          el.revealArtist.textContent = '—';
+          el.revealYear.textContent = '—';
+          el.revealCover.removeAttribute('src');
+          el.revealCover.classList.add('hidden');
+          el.revealCoverFallback.classList.remove('hidden');
+
+          el.revealedVisual.classList.add('hidden');
+          el.revealedVisual.classList.remove('flex');
+          el.mysteryVisual.classList.remove('hidden');
+          el.mysteryVisual.classList.add('flex');
+
+          el.revealBtnIcon.setAttribute('data-lucide', 'eye');
+          el.revealBtnLabel.textContent = 'חשוף את השיר';
+          el.btnRevealToggle.className = 'w-full py-3.5 px-5 rounded-2xl bg-cyan-500/15 hover:bg-cyan-500/25 active:scale-[0.98] transition-all font-extrabold text-sm text-cyan-200 border border-cyan-400/35 flex items-center justify-center gap-2';
+
+          el.privacyBadge.className = 'px-2.5 py-1.5 rounded-full bg-emerald-500/15 border border-emerald-400/30 flex items-center gap-1.5';
+          el.privacyIcon.setAttribute('data-lucide', 'eye-off');
+          el.privacyIcon.setAttribute('class', 'w-3.5 h-3.5 text-emerald-400');
+          el.privacyText.textContent = 'מוסתר';
+          el.privacyText.className = 'text-[11px] font-bold text-emerald-300';
+        }
+        refreshIcons();
+      }
+
+      // Switch visible stage section
+      function updateVisibleView() {
+        el.viewCamera.classList.add('hidden');
+        el.viewCamera.classList.remove('flex');
+        el.viewLoading.classList.add('hidden');
+        el.viewLoading.classList.remove('flex');
+        el.viewPlayer.classList.add('hidden');
+        el.viewPlayer.classList.remove('flex');
+
+        if (state.isLoading) {
+          el.viewLoading.classList.remove('hidden');
+          el.viewLoading.classList.add('flex');
+          return;
+        }
+
+        if (state.isPlayingView) {
+          el.viewPlayer.classList.remove('hidden');
+          el.viewPlayer.classList.add('flex');
+          return;
+        }
+
+        el.viewCamera.classList.remove('hidden');
+        el.viewCamera.classList.add('flex');
+      }
+
+      // Extract Spotify Track ID from URL or URI
+      function extractSpotifyTrackId(rawText) {
+        if (!rawText || typeof rawText !== 'string') return null;
+        const text = rawText.trim();
+
+        const urlMatch = text.match(/open\.spotify\.com\/(?:intl-[a-z-]+\/)?track\/([A-Za-z0-9]{22})/i);
+        if (urlMatch) return urlMatch[1];
+
+        const uriMatch = text.match(/spotify:track:([A-Za-z0-9]{22})/i);
+        if (uriMatch) return uriMatch[1];
+
+        return null;
+      }
+
+      // JSONP helper for CORS-free iTunes & Deezer lookup
+      function fetchJsonp(url, callbackParam) {
+        return new Promise(function (resolve, reject) {
+          const cbName = '__shiris_cb_' + Date.now() + '_' + Math.floor(Math.random() * 100000);
+          const script = document.createElement('script');
+          let settled = false;
+
+          const timer = setTimeout(function () {
+            if (!settled) {
+              settled = true;
+              cleanup();
+              reject(new Error('Timeout'));
+            }
+          }, 8000);
+
+          function cleanup() {
+            clearTimeout(timer);
+            try {
+              delete window[cbName];
+            } catch (e) {
+              window[cbName] = undefined;
+            }
+            if (script.parentNode) {
+              script.parentNode.removeChild(script);
+            }
+          }
+
+          window[cbName] = function (data) {
+            if (!settled) {
+              settled = true;
+              cleanup();
+              resolve(data);
+            }
+          };
+
+          script.onerror = function () {
+            if (!settled) {
+              settled = true;
+              cleanup();
+              reject(new Error('JSONP failed'));
+            }
+          };
+
+          const sep = url.indexOf('?') === -1 ? '?' : '&';
+          script.src = url + sep + (callbackParam || 'callback') + '=' + cbName;
+          document.body.appendChild(script);
+        });
+      }
+
+      // Search iTunes (IL then US) for 30s preview + full reveal metadata
+      async function searchItunesTrack(queryTerm, country) {
+        const encoded = encodeURIComponent(queryTerm);
+        const url = 'https://itunes.apple.com/search?term=' + encoded + '&entity=song&limit=5&country=' + country;
+        try {
+          const data = await fetchJsonp(url, 'callback');
+          if (data && Array.isArray(data.results)) {
+            const match = data.results.find(function (item) {
+              return item && typeof item.previewUrl === 'string' && item.previewUrl.startsWith('http');
+            });
+            if (match) {
+              const year = typeof match.releaseDate === 'string' && match.releaseDate.length >= 4
+                ? match.releaseDate.slice(0, 4)
+                : '';
+              const cover = typeof match.artworkUrl100 === 'string'
+                ? match.artworkUrl100.replace(/^http:\/\//i, 'https://').replace('100x100bb', '600x600bb')
+                : '';
+              return {
+                previewUrl: match.previewUrl.replace(/^http:\/\//i, 'https://'),
+                title: match.trackName || queryTerm,
+                artist: match.artistName || '',
+                year: year,
+                coverUrl: cover
+              };
+            }
+          }
+        } catch (e) {
+          // fallback next
+        }
+        return null;
+      }
+
+      // Search Deezer via JSONP as fallback
+      async function searchDeezerTrack(queryTerm) {
+        const encoded = encodeURIComponent(queryTerm);
+        const url = 'https://api.deezer.com/search/track?q=' + encoded + '&limit=5&output=jsonp';
+        try {
+          const data = await fetchJsonp(url, 'callback');
+          if (data && Array.isArray(data.data)) {
+            const match = data.data.find(function (item) {
+              return item && typeof item.preview === 'string' && item.preview.startsWith('http');
+            });
+            if (match) {
+              let year = '';
+              if (match.album && match.album.id) {
+                try {
+                  const albumData = await fetchJsonp('https://api.deezer.com/album/' + match.album.id + '?output=jsonp', 'callback');
+                  if (albumData && typeof albumData.release_date === 'string' && albumData.release_date.length >= 4) {
+                    year = albumData.release_date.slice(0, 4);
+                  }
+                } catch (albumErr) {
+                  // ignore album lookup error
+                }
+              }
+              const cover = (match.album && (match.album.cover_xl || match.album.cover_big || match.album.cover_medium)) || '';
+              return {
+                previewUrl: match.preview.replace(/^http:\/\//i, 'https://'),
+                title: match.title || queryTerm,
+                artist: (match.artist && match.artist.name) || '',
+                year: year,
+                coverUrl: cover ? cover.replace(/^http:\/\//i, 'https://') : ''
+              };
+            }
+          }
+        } catch (e) {
+          // ignore
+        }
+        return null;
+      }
+
+      // Resolve Spotify Track ID -> silent metadata + playable 30s audio preview
+      async function resolveTrackData(trackId) {
+        const spotifyUrl = 'https://open.spotify.com/track/' + trackId;
+        const oembedUrl = 'https://open.spotify.com/oembed?url=' + encodeURIComponent(spotifyUrl);
+
+        let searchTitle = '';
+        let spotifyCover = '';
+        try {
+          const resp = await fetch(oembedUrl);
+          if (!resp.ok) {
+            throw new Error('לא ניתן היה לקרוא את פרטי השיר מספוטיפיי');
+          }
+          const oembedData = await resp.json();
+          if (oembedData && typeof oembedData.title === 'string' && oembedData.title.trim()) {
+            searchTitle = oembedData.title.trim();
+          }
+          if (oembedData && typeof oembedData.thumbnail_url === 'string') {
+            spotifyCover = oembedData.thumbnail_url;
+          }
+        } catch (err) {
+          throw new Error('לא ניתן היה לקרוא את פרטי השיר מספוטיפיי');
+        }
+
+        if (!searchTitle) {
+          throw new Error('לא נמצאה התאמה לשיר הזה');
+        }
+
+        // Try iTunes Israel first (great for Hebrew + international hits), then US, then Deezer
+        let resolved = await searchItunesTrack(searchTitle, 'il');
+        if (!resolved) {
+          resolved = await searchItunesTrack(searchTitle, 'us');
+        }
+        if (!resolved) {
+          resolved = await searchDeezerTrack(searchTitle);
+        }
+
+        if (!resolved || !resolved.previewUrl) {
+          throw new Error('לא נמצאה תצוגה מקדימה זמינה לשיר זה');
+        }
+
+        return {
+          previewUrl: resolved.previewUrl,
+          title: resolved.title || searchTitle,
+          artist: resolved.artist || 'לא ידוע',
+          year: resolved.year || '—',
+          coverUrl: spotifyCover || resolved.coverUrl || ''
+        };
+      }
+
+      // Handle scanned Spotify QR payload
+      async function handleSpotifyPayload(rawText) {
+        const trackId = extractSpotifyTrackId(rawText);
+        if (!trackId) {
+          showStatus('קוד ה-QR שנסרק אינו קישור לשיר בספוטיפיי', 'error');
+          return;
+        }
+
+        hideStatus();
+        stopCamera();
+        stopAudio();
+
+        state.isRevealed = false;
+        state.currentTrack = null;
+        updateRevealUI();
+
+        state.isLoading = true;
+        state.isPlayingView = false;
+        updateVisibleView();
+
+        try {
+          const trackData = await resolveTrackData(trackId);
+
+          // Store strictly in memory (hidden until Reveal is clicked)
+          state.currentTrack = {
+            title: trackData.title,
+            artist: trackData.artist,
+            year: trackData.year,
+            coverUrl: trackData.coverUrl
+          };
+          state.isRevealed = false;
+          updateRevealUI();
+
+          state.roundCount += 1;
+          el.roundNumber.textContent = String(state.roundCount);
+          el.roundBadge.classList.remove('hidden');
+
+          state.isLoading = false;
+          state.isPlayingView = true;
+          updateVisibleView();
+
+          el.btnManualTapFallback.classList.add('hidden');
+          el.audio.loop = state.loopEnabled;
+          el.audio.src = trackData.previewUrl;
+          el.audio.currentTime = 0;
+          maskMediaSession();
+
+          try {
+            await el.audio.play();
+            setPlayingUI(true);
+          } catch (playErr) {
+            setPlayingUI(false);
+            el.btnManualTapFallback.classList.remove('hidden');
+          }
+        } catch (err) {
+          state.isLoading = false;
+          state.isPlayingView = false;
+          updateVisibleView();
+          showStatus(err && err.message ? err.message : 'שגיאה בטעינת השיר, נסו לסרוק שוב', 'error');
+        }
+      }
+
+      function stopAudio() {
+        el.audio.pause();
+        el.audio.removeAttribute('src');
+        el.audio.load();
+        el.progressBar.style.width = '0%';
+        el.timeCurrent.textContent = '0:00';
+        el.timeDuration.textContent = '0:30';
+        el.btnManualTapFallback.classList.add('hidden');
+        setPlayingUI(false);
+      }
+
+      function setPlayingUI(playing) {
+        if (playing) {
+          el.vinylDisc.classList.remove('vinyl-paused');
+          el.vinylDisc.classList.add('vinyl-spinning');
+          el.vinylGlow.classList.add('playing-glow');
+          el.eqContainer.classList.remove('eq-paused');
+          el.playerHeading.textContent = 'שיר מסתורי מתנגן...';
+          el.playPauseIcon.setAttribute('data-lucide', 'pause');
+          el.playPauseLabel.textContent = 'השהה';
+        } else {
+          el.vinylDisc.classList.remove('vinyl-spinning');
+          el.vinylDisc.classList.add('vinyl-paused');
+          el.vinylGlow.classList.remove('playing-glow');
+          el.eqContainer.classList.add('eq-paused');
+          el.playerHeading.textContent = 'הניגון מושהה';
+          el.playPauseIcon.setAttribute('data-lucide', 'play');
+          el.playPauseLabel.textContent = 'המשך';
+        }
+        refreshIcons();
+      }
+
+      function formatTime(sec) {
+        if (!Number.isFinite(sec) || sec < 0) return '0:00';
+        const m = Math.floor(sec / 60);
+        const s = Math.floor(sec % 60);
+        return m + ':' + (s < 10 ? '0' : '') + s;
+      }
+
+      // Camera QR Scanning Loop
+      async function startCamera() {
+        unlockAudio();
+        hideStatus();
+
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          showStatus('הדפדפן לא תומך בגישה למצלמה.', 'error');
+          return;
+        }
+
+        stopCamera();
+
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: { ideal: state.facingMode } },
+            audio: false
+          });
+          state.stream = stream;
+          state.isScanning = true;
+          el.cameraVideo.srcObject = stream;
+          await el.cameraVideo.play();
+
+          el.cameraIdle.classList.add('hidden');
+          el.cameraVideo.classList.remove('hidden');
+          el.scannerOverlay.classList.remove('hidden');
+          el.btnFlipCamera.classList.remove('hidden');
+          el.btnStartCameraLabel.textContent = 'עצור מצלמה';
+
+          scanFrame();
+        } catch (err) {
+          showStatus('לא ניתן להפעיל את המצלמה — ודאו שאישרתם הרשאת מצלמה לדפדפן.', 'error');
+        }
+      }
+
+      function stopCamera() {
+        state.isScanning = false;
+        if (state.rafId !== null) {
+          cancelAnimationFrame(state.rafId);
+          state.rafId = null;
+        }
+        if (state.stream) {
+          state.stream.getTracks().forEach(function (track) {
+            track.stop();
+          });
+          state.stream = null;
+        }
+        el.cameraVideo.srcObject = null;
+        el.cameraVideo.classList.add('hidden');
+        el.scannerOverlay.classList.add('hidden');
+        el.cameraIdle.classList.remove('hidden');
+        el.btnFlipCamera.classList.add('hidden');
+        el.btnStartCameraLabel.textContent = 'הפעל מצלמה לסריקה';
+      }
+
+      function scanFrame() {
+        if (!state.isScanning) return;
+
+        if (el.cameraVideo.readyState === el.cameraVideo.HAVE_ENOUGH_DATA && typeof window.jsQR === 'function') {
+          const w = el.cameraVideo.videoWidth;
+          const h = el.cameraVideo.videoHeight;
+          if (w > 0 && h > 0) {
+            el.qrCanvas.width = w;
+            el.qrCanvas.height = h;
+            canvasCtx.drawImage(el.cameraVideo, 0, 0, w, h);
+            const imageData = canvasCtx.getImageData(0, 0, w, h);
+            const code = window.jsQR(imageData.data, w, h, { inversionAttempts: 'dontInvert' });
+
+            if (code && code.data) {
+              const now = Date.now();
+              if (code.data !== state.lastScannedText || now - state.lastScannedAt > 3000) {
+                state.lastScannedText = code.data;
+                state.lastScannedAt = now;
+                playScanChime();
+                handleSpotifyPayload(code.data);
+                return;
+              }
+            }
+          }
+        }
+
+        state.rafId = requestAnimationFrame(scanFrame);
+      }
+
+      // Event Listeners
+      el.btnStartCamera.addEventListener('click', function () {
+        if (state.isScanning) {
+          stopCamera();
+        } else {
+          startCamera();
+        }
+      });
+
+      el.btnFlipCamera.addEventListener('click', function () {
+        state.facingMode = state.facingMode === 'environment' ? 'user' : 'environment';
+        if (state.isScanning) {
+          startCamera();
+        }
+      });
+
+      el.btnManualTapFallback.addEventListener('click', function () {
+        unlockAudio();
+        el.audio.play().then(function () {
+          el.btnManualTapFallback.classList.add('hidden');
+          setPlayingUI(true);
+        }).catch(function () {
+          showStatus('לא ניתן היה להפעיל את השמע. בדקו שהמכשיר לא על השתק.', 'error');
+        });
+      });
+
+      el.btnRestart.addEventListener('click', function () {
+        el.audio.currentTime = 0;
+        el.audio.play().then(function () {
+          setPlayingUI(true);
+        }).catch(function () {});
+      });
+
+      el.btnPlayPause.addEventListener('click', function () {
+        if (el.audio.paused) {
+          el.audio.play().then(function () {
+            el.btnManualTapFallback.classList.add('hidden');
+            setPlayingUI(true);
+          }).catch(function () {});
+        } else {
+          el.audio.pause();
+          setPlayingUI(false);
+        }
+      });
+
+      el.btnLoopToggle.addEventListener('click', function () {
+        state.loopEnabled = !state.loopEnabled;
+        el.audio.loop = state.loopEnabled;
+        if (state.loopEnabled) {
+          el.btnLoopToggle.className = 'py-3 px-3 rounded-2xl bg-purple-500/25 hover:bg-purple-500/35 active:scale-95 transition-all flex flex-col items-center justify-center gap-1 text-purple-200 border border-purple-400/40';
+          el.loopLabel.textContent = 'לופ: פעיל';
+        } else {
+          el.btnLoopToggle.className = 'py-3 px-3 rounded-2xl bg-white/10 hover:bg-white/15 active:scale-95 transition-all flex flex-col items-center justify-center gap-1 text-slate-300 border border-white/10';
+          el.loopLabel.textContent = 'לופ: כבוי';
+        }
+      });
+
+      el.btnRevealToggle.addEventListener('click', function () {
+        if (!state.currentTrack) return;
+        state.isRevealed = !state.isRevealed;
+        updateRevealUI();
+      });
+
+      el.btnScanNext.addEventListener('click', function () {
+        unlockAudio();
+        stopAudio();
+        state.isPlayingView = false;
+        state.isLoading = false;
+        state.isRevealed = false;
+        state.currentTrack = null;
+        state.lastScannedText = '';
+        updateRevealUI();
+        hideStatus();
+        updateVisibleView();
+        startCamera();
+      });
+
+      // Audio progress & lifecycle events
+      el.audio.addEventListener('timeupdate', function () {
+        const dur = Number.isFinite(el.audio.duration) && el.audio.duration > 0 ? el.audio.duration : 30;
+        const pct = Math.min(100, (el.audio.currentTime / dur) * 100);
+        el.progressBar.style.width = pct.toFixed(1) + '%';
+        el.timeCurrent.textContent = formatTime(el.audio.currentTime);
+        el.timeDuration.textContent = formatTime(dur);
+      });
+
+      el.audio.addEventListener('ended', function () {
+        if (!state.loopEnabled) {
+          setPlayingUI(false);
+          el.playerHeading.textContent = 'הקטע הסתיים — נגנו שוב או סרקו הבא';
+        }
+      });
+
+      el.audio.addEventListener('error', function () {
+        if (state.isPlayingView) {
+          setPlayingUI(false);
+          showStatus('אירעה שגיאה בניגון השמע. נסו לסרוק שיר אחר.', 'error');
+        }
+      });
+
+      el.revealCover.addEventListener('error', function () {
+        el.revealCover.classList.add('hidden');
+        el.revealCoverFallback.classList.remove('hidden');
+      });
+
+      // Initial render
+      refreshIcons();
+      updateRevealUI();
+      updateVisibleView();
+    })();
+  </script>
+</body>
+</html>
