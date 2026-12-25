@@ -680,17 +680,169 @@
         });
       }
 
-      // Search iTunes (IL then US) for 30s preview + full reveal metadata
-      async function searchItunesTrack(queryTerm, country) {
+      // Normalize Hebrew & Latin text for accurate artist/title matching (handles חווה/חוה, niqqud, punctuation)
+      function normalizeText(str) {
+        if (!str || typeof str !== 'string') return '';
+        return str
+          .toLowerCase()
+          .replace(/[\u0591-\u05C7]/g, '') // strip Hebrew niqqud
+          .replace(/וו/g, 'ו')
+          .replace(/יי/g, 'י')
+          .replace(/[^\u0590-\u05FFa-z0-9\s]/g, ' ')
+          .replace(/\s+/g, ' ')
+          .trim();
+      }
+
+      function scoreCandidate(candTitle, candArtist, targetTitle, targetArtist) {
+        let score = 0;
+        const nCandTitle = normalizeText(candTitle);
+        const nTargetTitle = normalizeText(targetTitle);
+        const nCandArtist = normalizeText(candArtist);
+        const nTargetArtist = normalizeText(targetArtist);
+
+        if (nTargetArtist && nCandArtist) {
+          if (nCandArtist === nTargetArtist) {
+            score += 120;
+          } else if (nCandArtist.includes(nTargetArtist) || nTargetArtist.includes(nCandArtist)) {
+            score += 85;
+          } else {
+            const targetWords = nTargetArtist.split(' ').filter(function (w) { return w.length > 1; });
+            const matchedWords = targetWords.filter(function (w) { return nCandArtist.includes(w); });
+            if (targetWords.length > 0 && matchedWords.length > 0) {
+              score += Math.round((matchedWords.length / targetWords.length) * 70);
+            } else {
+              score -= 40; // penalize wrong artist / cover version
+            }
+          }
+        }
+
+        if (nTargetTitle && nCandTitle) {
+          if (nCandTitle === nTargetTitle) {
+            score += 50;
+          } else if (nCandTitle.includes(nTargetTitle) || nTargetTitle.includes(nCandTitle)) {
+            score += 30;
+          }
+        }
+
+        return score;
+      }
+
+      // Fetch exact artist, year, and optional direct Spotify preview via Microlink OG metadata
+      async function fetchSpotifyMetadataViaMicrolink(spotifyUrl) {
+        const result = { title: '', artist: '', year: '', coverUrl: '', previewUrl: '' };
+        try {
+          const resp = await fetch('https://api.microlink.io/?url=' + encodeURIComponent(spotifyUrl));
+          if (!resp.ok) return result;
+          const json = await resp.json();
+          const data = json && json.data ? json.data : null;
+          if (!data) return result;
+
+          if (data.image && typeof data.image.url === 'string') {
+            result.coverUrl = data.image.url;
+          }
+          if (data.audio && typeof data.audio.url === 'string' && data.audio.url.startsWith('http')) {
+            result.previewUrl = data.audio.url.replace(/^http:\/\//i, 'https://');
+          }
+
+          // Parse Spotify og:title (e.g. "היי רות - song and lyrics by חווה אלברשטיין | Spotify")
+          if (typeof data.title === 'string') {
+            const cleanedTitle = data.title.replace(/\s*\|\s*Spotify$/i, '').trim();
+            const byMatch = cleanedTitle.match(/^(.+?)\s*-\s*(?:song(?:\s+and\s+lyrics)?|שיר(?:\s+ומילים)?)\s+(?:by|מאת)\s+(.+)$/i);
+            if (byMatch) {
+              result.title = byMatch[1].trim();
+              result.artist = byMatch[2].trim();
+            } else if (cleanedTitle && !/spotify/i.test(cleanedTitle)) {
+              result.title = cleanedTitle;
+            }
+          }
+
+          // Parse Spotify og:description (e.g. "Chava Alberstein · Song · 1978" or "Listen to ... on Spotify. Artist · Song · 1978.")
+          if (typeof data.description === 'string') {
+            const desc = data.description.replace(/^Listen to .+? on Spotify\.\s*/i, '').trim();
+            const parts = desc.split(/\s*[·•]\s*/);
+            if (parts.length >= 2) {
+              if (!result.artist && parts[0]) {
+                result.artist = parts[0].trim();
+              }
+              const yearPart = parts.find(function (p) { return /^\d{4}\.?$/.test(p.trim()); });
+              if (yearPart) {
+                result.year = yearPart.trim().slice(0, 4);
+              }
+            }
+          }
+
+          if (!result.artist && typeof data.author === 'string' && data.author.trim()) {
+            result.artist = data.author.trim();
+          }
+        } catch (e) {
+          // ignore and try next source
+        }
+        return result;
+      }
+
+      // Fallback: extract exact artist, year, and Spotify's own 30s MP3 preview from Spotify embed JSON
+      async function fetchSpotifyEmbedMetadata(trackId) {
+        const result = { title: '', artist: '', year: '', coverUrl: '', previewUrl: '' };
+        const embedUrl = 'https://open.spotify.com/embed/track/' + trackId;
+        try {
+          const resp = await fetch('https://api.allorigins.win/raw?url=' + encodeURIComponent(embedUrl));
+          if (!resp.ok) return result;
+          const html = await resp.text();
+          const nextDataMatch = html.match(/<script id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/i);
+          if (!nextDataMatch) return result;
+          const nextData = JSON.parse(nextDataMatch[1]);
+          const entity = nextData &&
+            nextData.props &&
+            nextData.props.pageProps &&
+            nextData.props.pageProps.state &&
+            nextData.props.pageProps.state.data &&
+            nextData.props.pageProps.state.data.entity;
+          if (!entity) return result;
+
+          if (typeof entity.name === 'string') {
+            result.title = entity.name.trim();
+          }
+          if (Array.isArray(entity.artists) && entity.artists.length > 0 && entity.artists[0].name) {
+            result.artist = entity.artists.map(function (a) { return a.name; }).filter(Boolean).join(', ');
+          }
+          if (entity.releaseDate && typeof entity.releaseDate.isoString === 'string' && entity.releaseDate.isoString.length >= 4) {
+            result.year = entity.releaseDate.isoString.slice(0, 4);
+          }
+          if (entity.audioPreview && typeof entity.audioPreview.url === 'string' && entity.audioPreview.url.startsWith('http')) {
+            result.previewUrl = entity.audioPreview.url.replace(/^http:\/\//i, 'https://');
+          }
+          if (entity.visualIdentity && Array.isArray(entity.visualIdentity.image) && entity.visualIdentity.image.length > 0) {
+            result.coverUrl = entity.visualIdentity.image[0].url || '';
+          }
+        } catch (e) {
+          // ignore
+        }
+        return result;
+      }
+
+      // Search iTunes (IL then US) using title + artist and pick the best artist-matched 30s preview
+      async function searchItunesTrack(targetTitle, targetArtist, country) {
+        const queryTerm = targetArtist ? (targetTitle + ' ' + targetArtist) : targetTitle;
         const encoded = encodeURIComponent(queryTerm);
-        const url = 'https://itunes.apple.com/search?term=' + encoded + '&entity=song&limit=5&country=' + country;
+        const url = 'https://itunes.apple.com/search?term=' + encoded + '&entity=song&limit=10&country=' + country;
         try {
           const data = await fetchJsonp(url, 'callback');
           if (data && Array.isArray(data.results)) {
-            const match = data.results.find(function (item) {
+            const valid = data.results.filter(function (item) {
               return item && typeof item.previewUrl === 'string' && item.previewUrl.startsWith('http');
             });
-            if (match) {
+            if (valid.length > 0) {
+              valid.sort(function (a, b) {
+                const sa = scoreCandidate(a.trackName || '', a.artistName || '', targetTitle, targetArtist);
+                const sb = scoreCandidate(b.trackName || '', b.artistName || '', targetTitle, targetArtist);
+                return sb - sa;
+              });
+              const match = valid[0];
+              const bestScore = scoreCandidate(match.trackName || '', match.artistName || '', targetTitle, targetArtist);
+              // If we know the exact artist and bestScore is negative, let fallback try other stores first
+              if (targetArtist && bestScore < 0) {
+                return { fallbackCandidate: match, score: bestScore };
+              }
               const year = typeof match.releaseDate === 'string' && match.releaseDate.length >= 4
                 ? match.releaseDate.slice(0, 4)
                 : '';
@@ -699,10 +851,11 @@
                 : '';
               return {
                 previewUrl: match.previewUrl.replace(/^http:\/\//i, 'https://'),
-                title: match.trackName || queryTerm,
-                artist: match.artistName || '',
+                title: match.trackName || targetTitle,
+                artist: match.artistName || targetArtist || '',
                 year: year,
-                coverUrl: cover
+                coverUrl: cover,
+                score: bestScore
               };
             }
           }
@@ -712,17 +865,24 @@
         return null;
       }
 
-      // Search Deezer via JSONP as fallback
-      async function searchDeezerTrack(queryTerm) {
+      // Search Deezer via JSONP using title + artist with artist-match scoring
+      async function searchDeezerTrack(targetTitle, targetArtist) {
+        const queryTerm = targetArtist ? (targetTitle + ' ' + targetArtist) : targetTitle;
         const encoded = encodeURIComponent(queryTerm);
-        const url = 'https://api.deezer.com/search/track?q=' + encoded + '&limit=5&output=jsonp';
+        const url = 'https://api.deezer.com/search/track?q=' + encoded + '&limit=10&output=jsonp';
         try {
           const data = await fetchJsonp(url, 'callback');
           if (data && Array.isArray(data.data)) {
-            const match = data.data.find(function (item) {
+            const valid = data.data.filter(function (item) {
               return item && typeof item.preview === 'string' && item.preview.startsWith('http');
             });
-            if (match) {
+            if (valid.length > 0) {
+              valid.sort(function (a, b) {
+                const sa = scoreCandidate(a.title || '', (a.artist && a.artist.name) || '', targetTitle, targetArtist);
+                const sb = scoreCandidate(b.title || '', (b.artist && b.artist.name) || '', targetTitle, targetArtist);
+                return sb - sa;
+              });
+              const match = valid[0];
               let year = '';
               if (match.album && match.album.id) {
                 try {
@@ -737,8 +897,8 @@
               const cover = (match.album && (match.album.cover_xl || match.album.cover_big || match.album.cover_medium)) || '';
               return {
                 previewUrl: match.preview.replace(/^http:\/\//i, 'https://'),
-                title: match.title || queryTerm,
-                artist: (match.artist && match.artist.name) || '',
+                title: match.title || targetTitle,
+                artist: (match.artist && match.artist.name) || targetArtist || '',
                 year: year,
                 coverUrl: cover ? cover.replace(/^http:\/\//i, 'https://') : ''
               };
@@ -750,40 +910,95 @@
         return null;
       }
 
-      // Resolve Spotify Track ID -> silent metadata + playable 30s audio preview
+      // Resolve Spotify Track ID -> exact Spotify artist & metadata -> exact recording 30s audio preview
       async function resolveTrackData(trackId) {
         const spotifyUrl = 'https://open.spotify.com/track/' + trackId;
         const oembedUrl = 'https://open.spotify.com/oembed?url=' + encodeURIComponent(spotifyUrl);
 
-        let searchTitle = '';
+        let spotifyTitle = '';
+        let spotifyArtist = '';
+        let spotifyYear = '';
         let spotifyCover = '';
-        try {
-          const resp = await fetch(oembedUrl);
-          if (!resp.ok) {
-            throw new Error('לא ניתן היה לקרוא את פרטי השיר מספוטיפיי');
+        let directPreviewUrl = '';
+
+        // Run Spotify oEmbed + Microlink in parallel for fast title + exact artist lookup
+        const [oembedRes, microlinkRes] = await Promise.all([
+          fetch(oembedUrl).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }),
+          fetchSpotifyMetadataViaMicrolink(spotifyUrl)
+        ]);
+
+        if (oembedRes && typeof oembedRes.title === 'string' && oembedRes.title.trim()) {
+          spotifyTitle = oembedRes.title.trim();
+        }
+        if (oembedRes && typeof oembedRes.thumbnail_url === 'string') {
+          spotifyCover = oembedRes.thumbnail_url;
+        }
+
+        if (microlinkRes) {
+          if (!spotifyTitle && microlinkRes.title) spotifyTitle = microlinkRes.title;
+          if (microlinkRes.artist) spotifyArtist = microlinkRes.artist;
+          if (microlinkRes.year) spotifyYear = microlinkRes.year;
+          if (!spotifyCover && microlinkRes.coverUrl) spotifyCover = microlinkRes.coverUrl;
+          if (microlinkRes.previewUrl) directPreviewUrl = microlinkRes.previewUrl;
+        }
+
+        // If artist or direct Spotify preview is still missing, try Spotify's embed page JSON
+        if (!directPreviewUrl && (!spotifyArtist || !spotifyYear)) {
+          const embedRes = await fetchSpotifyEmbedMetadata(trackId);
+          if (embedRes) {
+            if (!spotifyTitle && embedRes.title) spotifyTitle = embedRes.title;
+            if (!spotifyArtist && embedRes.artist) spotifyArtist = embedRes.artist;
+            if (!spotifyYear && embedRes.year) spotifyYear = embedRes.year;
+            if (!spotifyCover && embedRes.coverUrl) spotifyCover = embedRes.coverUrl;
+            if (embedRes.previewUrl) directPreviewUrl = embedRes.previewUrl;
           }
-          const oembedData = await resp.json();
-          if (oembedData && typeof oembedData.title === 'string' && oembedData.title.trim()) {
-            searchTitle = oembedData.title.trim();
-          }
-          if (oembedData && typeof oembedData.thumbnail_url === 'string') {
-            spotifyCover = oembedData.thumbnail_url;
-          }
-        } catch (err) {
+        }
+
+        if (!spotifyTitle) {
           throw new Error('לא ניתן היה לקרוא את פרטי השיר מספוטיפיי');
         }
 
-        if (!searchTitle) {
-          throw new Error('לא נמצאה התאמה לשיר הזה');
+        // If Spotify itself gave us the exact 30s MP3 preview URL, use it directly!
+        if (directPreviewUrl) {
+          return {
+            previewUrl: directPreviewUrl,
+            title: spotifyTitle,
+            artist: spotifyArtist || 'לא ידוע',
+            year: spotifyYear || '—',
+            coverUrl: spotifyCover || ''
+          };
         }
 
-        // Try iTunes Israel first (great for Hebrew + international hits), then US, then Deezer
-        let resolved = await searchItunesTrack(searchTitle, 'il');
-        if (!resolved) {
-          resolved = await searchItunesTrack(searchTitle, 'us');
+        // Otherwise search iTunes (IL then US) and Deezer WITH exact artist name so covers don't mismatch
+        let fallbackMatch = null;
+        let resolved = await searchItunesTrack(spotifyTitle, spotifyArtist, 'il');
+        if (resolved && resolved.fallbackCandidate) {
+          fallbackMatch = resolved.fallbackCandidate;
+          resolved = null;
         }
         if (!resolved) {
-          resolved = await searchDeezerTrack(searchTitle);
+          const usRes = await searchItunesTrack(spotifyTitle, spotifyArtist, 'us');
+          if (usRes && usRes.fallbackCandidate) {
+            if (!fallbackMatch) fallbackMatch = usRes.fallbackCandidate;
+          } else {
+            resolved = usRes;
+          }
+        }
+        if (!resolved) {
+          resolved = await searchDeezerTrack(spotifyTitle, spotifyArtist);
+        }
+        // Final fallback: title-only search on iTunes IL if artist-filtered search returned nothing
+        if (!resolved && spotifyArtist) {
+          resolved = await searchItunesTrack(spotifyTitle, '', 'il');
+        }
+        if (!resolved && fallbackMatch) {
+          resolved = {
+            previewUrl: fallbackMatch.previewUrl.replace(/^http:\/\//i, 'https://'),
+            title: fallbackMatch.trackName || spotifyTitle,
+            artist: fallbackMatch.artistName || spotifyArtist || '',
+            year: typeof fallbackMatch.releaseDate === 'string' && fallbackMatch.releaseDate.length >= 4 ? fallbackMatch.releaseDate.slice(0, 4) : '',
+            coverUrl: typeof fallbackMatch.artworkUrl100 === 'string' ? fallbackMatch.artworkUrl100.replace(/^http:\/\//i, 'https://').replace('100x100bb', '600x600bb') : ''
+          };
         }
 
         if (!resolved || !resolved.previewUrl) {
@@ -792,9 +1007,9 @@
 
         return {
           previewUrl: resolved.previewUrl,
-          title: resolved.title || searchTitle,
-          artist: resolved.artist || 'לא ידוע',
-          year: resolved.year || '—',
+          title: spotifyTitle || resolved.title,
+          artist: spotifyArtist || resolved.artist || 'לא ידוע',
+          year: spotifyYear || resolved.year || '—',
           coverUrl: spotifyCover || resolved.coverUrl || ''
         };
       }
