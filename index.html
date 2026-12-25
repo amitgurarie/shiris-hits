@@ -293,9 +293,12 @@
             </div>
           </div>
 
-          <div class="pt-2 space-y-1 max-w-full px-2">
+          <div class="pt-2 space-y-1.5 max-w-full px-2 flex flex-col items-center">
             <h2 id="revealTitle" class="text-xl sm:text-2xl font-black text-white leading-snug break-words">—</h2>
             <p id="revealArtist" class="text-sm sm:text-base font-bold text-purple-300 break-words">—</p>
+            <div id="revealBadgeWrap" class="hidden pt-1">
+              <span id="revealBadge" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-400/15 border border-amber-300/40 text-amber-200 text-xs font-extrabold"></span>
+            </div>
           </div>
         </div>
 
@@ -409,6 +412,8 @@
         revealYear: document.getElementById('revealYear'),
         revealTitle: document.getElementById('revealTitle'),
         revealArtist: document.getElementById('revealArtist'),
+        revealBadgeWrap: document.getElementById('revealBadgeWrap'),
+        revealBadge: document.getElementById('revealBadge'),
         vinylDisc: document.getElementById('vinylDisc'),
         vinylGlow: document.getElementById('vinylGlow'),
         eqContainer: document.getElementById('eqContainer'),
@@ -540,6 +545,13 @@
           el.revealTitle.textContent = state.currentTrack.title || 'לא ידוע';
           el.revealArtist.textContent = state.currentTrack.artist || 'אמן לא ידוע';
           el.revealYear.textContent = state.currentTrack.year || '—';
+          if (state.currentTrack.badge) {
+            el.revealBadge.textContent = '★ ' + state.currentTrack.badge;
+            el.revealBadgeWrap.classList.remove('hidden');
+          } else {
+            el.revealBadge.textContent = '';
+            el.revealBadgeWrap.classList.add('hidden');
+          }
 
           if (state.currentTrack.coverUrl) {
             el.revealCover.src = state.currentTrack.coverUrl;
@@ -570,6 +582,8 @@
           el.revealTitle.textContent = '—';
           el.revealArtist.textContent = '—';
           el.revealYear.textContent = '—';
+          el.revealBadge.textContent = '';
+          el.revealBadgeWrap.classList.add('hidden');
           el.revealCover.removeAttribute('src');
           el.revealCover.classList.add('hidden');
           el.revealCoverFallback.classList.remove('hidden');
@@ -680,7 +694,47 @@
         });
       }
 
-      // Normalize Hebrew & Latin text for accurate artist/title matching (handles חווה/חוה, niqqud, punctuation)
+      // Authoritative 150-card catalog embedded directly from the final game PDF (keyed by Spotify Track ID)
+      const CARD_CATALOG = {"7iBBcw61QVJxI3NDzlpX2E":{"n":"#001","t":"Love Me Tender","a":"Elvis Presley","y":"1956"},"0Oi6TiuKVXRBS0191bEqnu":{"n":"#002","t":"Famous Blue Raincoat","a":"Leonard Cohen","y":"1971"},"4ZNJ0Mda6oR0mP9NRUhesZ":{"n":"#003","t":"כשזה עמוק","a":"קורין אלאל, אביתר בנאי","y":"1998"},"4kP69y3GKHi9tXckfgp4bK":{"n":"#005","t":"For Once in My Life","a":"Stevie Wonder","y":"1968"},"6Ac4NVYYl2U73QiTt11ZKd":{"n":"#006","t":"Hooked on a Feeling","a":"Blue Swede","y":"1974"},"6YOYGgoDXw0V7y7pgjxgHg":{"n":"#007","t":"אני אוהב","a":"יצחק קלפטר","y":"1982"},"4hIPVoHpk0pICSvbfl8hb7":{"n":"#008","t":"One Day More","a":"Les Misérables Cast","y":"2012","b":"הבחירה של נטע","q":"One Day More Les Miserables"},"0KZodeWxqxd88F9wY1cqgs":{"n":"#009","t":"My Sweet Lord","a":"George Harrison","y":"1970"},"16GUMo6u3D2qo9a19AkYct":{"n":"#010","t":"Movin' Out (Anthony's Song)","a":"Billy Joel","y":"1977"},"5CPXR6lDTvngxtmMZxnWmC":{"n":"#011","t":"Pull Me Under","a":"Dream Theater","y":"1992"},"6URJuiclfS9alEex4xipNN":{"n":"#012","t":"Her Lies","a":"Asaf Avidan and The Mojos","y":"2008"},"0vZ97gHhemKm6c64hTfJNA":{"n":"#013","t":"Hello, Goodbye","a":"The Beatles","y":"1967"},"5KkMtDhlCTAn2qGXuHdJ7W":{"n":"#014","t":"יוסי, יוסי","a":"הכבש השישה עשר","y":"1978"},"6BrMEbPSSj55nQhkgf6DnE":{"n":"#015","t":"Please Please Please Let Me Get What I Want","a":"The Smiths","y":"1984","b":"הבחירה של אלונה ועידו"},"6zW80jVqLtgSF1yCtGHiiD":{"n":"#016","t":"The Shire","a":"Howard Shore","y":"2001"},"6rTsjhxcFQ2W0vs249zSCM":{"n":"#017","t":"כמעט אהבה / אלין","a":"תומר ישעיהו","y":"2016","q":"כמעט אהבה"},"5Umq1zAmNYuE2o9oG6R1bR":{"n":"#018","t":"Anthem","a":"Deep Purple","y":"1968"},"7HW5WIw7ZgZORCzUxv5gW5":{"n":"#019","t":"Don't Go Breaking My Heart","a":"Elton John","y":"1976"},"6fyv22stUNmoay5lLS0hHE":{"n":"#020","t":"Elephant Love Medley","a":"Moulin Rouge! Cast","y":"2001","q":"Elephant Love Medley Moulin Rouge"},"5xKshebW86YdwLgTFdNaOG":{"n":"#021","t":"משאלת לב","a":"יוגב גלוסמן","y":"2025","b":"הבחירה של שי ויונתן"},"2QvJJciGBOjCODMkuXwhtp":{"n":"#022","t":"הימים הארוכים העצובים","a":"אריק איינשטיין","y":"1968"},"1Qa0Y05al633fG8f9Peytc":{"n":"#023","t":"Maybe I'm Amazed","a":"Paul McCartney","y":"1970"},"2EoOZnxNgtmZaD8uUmz2nD":{"n":"#024","t":"Black Hole Sun","a":"Soundgarden","y":"1994"},"7uG3jWZZx7OEGMY5yQgnNm":{"n":"#025","t":"Sunny Day","a":"גבע אלון","y":"2006"},"3lc6b4cCbPLWNQ95GYxPkN":{"n":"#026","t":"ליבינג דה דרים","a":"נונו","y":"2022","b":"הבחירה של נועה"},"2S8xyNRJX1XQdo3qnTuovI":{"n":"#027","t":"Maxwell's Silver Hammer","a":"The Beatles","y":"1969","b":"הבחירה של אסף"},"0dMd4rilfd6gPbXaLpNYhu":{"n":"#028","t":"Higher Ground","a":"Stevie Wonder","y":"1973"},"7tqQI7nmRAqX0g8bIYDXmF":{"n":"#029","t":"(Just Like) Starting Over","a":"John Lennon","y":"1980"},"5WVENUR2pU362m9FO7nAIo":{"n":"#030","t":"קח לך אשה","a":"רוקפור","y":"1996"},"7oOEFDLSQscl0uGulnIEmG":{"n":"#031","t":"Love & Hate","a":"Michael Kiwanuka","y":"2016"},"0P7DoyGrr4Wp9w5TotEtUC":{"n":"#032","t":"The Weight","a":"The Band","y":"1968"},"7GVUmCP00eSsqc4tzj1sDD":{"n":"#033","t":"Come and Get Your Love","a":"Redbone","y":"1973"},"4gMgiXfqyzZLMhsksGmbQV":{"n":"#034","t":"Another Brick In the Wall, Pt. 2","a":"Pink Floyd","y":"1979"},"4GCGH6TJ69neckwITeBFXK":{"n":"#035","t":"Earth Song","a":"Michael Jackson","y":"1995"},"0D9Ox4nMu8jnty1mgQ1QXU":{"n":"#036","t":"Strawberry Fields Forever","a":"TATRAN","y":"2014"},"5GqgwKEmDUgsIBCN1LoZR6":{"n":"#037","t":"Immigrant Song","a":"Led Zeppelin","y":"1970","b":"הבחירה של תמר"},"3CmHvyZQQAGkKkTjTBFWN6":{"n":"#038","t":"Have a Cigar","a":"Pink Floyd","y":"1975"},"0wLhovYbWNY4s4Hr57WJwu":{"n":"#039","t":"ארבע לפנות בוקר","a":"יהודית רביץ","y":"1980"},"2vzfV6LgfAWtv7JeSoEPFO":{"n":"#040","t":"The Silent Man","a":"Dream Theater","y":"1994"},"38QKuiVmnUxHsdApClgzwX":{"n":"#041","t":"שוב הדיסקו כאן","a":"הדורבנים","y":"2003"},"2B4Y9u4ERAFiMo13XPJyGP":{"n":"#042","t":"Here, There and Everywhere","a":"The Beatles","y":"1966","b":"הבחירה של עומר"},"3D9iV6cYkYJRAPFO6DRKIE":{"n":"#043","t":"Jealous Guy","a":"John Lennon","y":"1971"},"6srIz8cCFlYxCfXXA6eN0k":{"n":"#044","t":"עוד יבוא היום","a":"מתי כספי","y":"1978"},"4LGF2tDg3878bs0mQPByZ4":{"n":"#045","t":"Guaranteed","a":"Eddie Vedder","y":"2007"},"6p5z6qZSmwVAQKcNmkAwT5":{"n":"#046","t":"חוף מבטחים","a":"יוגב גלוסמן, נינט טייב","y":"2025","b":"הבחירה של אלונה ועידו"},"3dKIl0Lyu3dzoEeOQwg4s9":{"n":"#047","t":"היי רות","a":"חוה אלברשטיין","y":"1970"},"18OMrZoyyZuVy06FttIFhq":{"n":"#048","t":"Somebody To Love","a":"Queen","y":"1976"},"15F9JWEQMs4TwKKwJaANPM":{"n":"#049","t":"לא יפריד דבר","a":"דני סנדרסון","y":"1990"},"03m03OVQGPuzt8Rw2r0a7t":{"n":"#050","t":"Do You Hear the People Sing?","a":"Les Misérables Cast","y":"2012","q":"Do You Hear the People Sing Les Miserables"},"3KfbEIOC7YIv90FIfNSZpo":{"n":"#051","t":"In My Life","a":"The Beatles","y":"1965"},"4IRHwIZHzlHT1FQpRa5RdE":{"n":"#052","t":"Goodbye Yellow Brick Road","a":"Elton John","y":"1973","b":"הבחירה של שקד ודולב"},"2sIbHjfJ3nbMXNz4w03fWv":{"n":"#053","t":"Eye in the Sky","a":"The Alan Parsons Project","y":"1982"},"57aqwB6tGV9XdxcvlEqPAn":{"n":"#054","t":"מתי נתנשק","a":"אביתר בנאי","y":"1997"},"5ZoDwIP1ntHwciLjydJ8X2":{"n":"#055","t":"My Cherie Amour","a":"Stevie Wonder","y":"1969"},"1H4idkmruFoJBg1DvUv2tY":{"n":"#056","t":"Band On The Run","a":"Paul McCartney & Wings","y":"1973"},"49OMJ1prsRA7ZYgrAjz70c":{"n":"#057","t":"More Than A Woman","a":"Bee Gees","y":"1977"},"10nyNJ6zNy2YVYLrcwLccB":{"n":"#058","t":"No Surprises","a":"Radiohead","y":"1997"},"6Rkp8X3uJ0cD04rRHnt5QL":{"n":"#059","t":"On a Tuesday","a":"Pain of Salvation","y":"2017"},"68BTFws92cRztMS1oQ7Ewj":{"n":"#060","t":"All You Need is Love","a":"The Beatles","y":"1967","b":"הבחירה של נועה"},"2JiDi0qAXsPwhPqA2qaKGt":{"n":"#061","t":"Bohemian Rhapsody","a":"Queen","y":"1975"},"4dUsH8qTQM792u7K2Jac4Z":{"n":"#062","t":"האהבה שלי היא לא האהבה שלו","a":"יצחק קלפטר","y":"1981"},"3deZQXBY8CJFbrTc2PbU34":{"n":"#063","t":"Constellations","a":"Jack Johnson","y":"2005"},"1ITQbrueGLl581a25XXm9c":{"n":"#064","t":"Rocky Raccoon","a":"The Beatles","y":"1968"},"2BkXpZSvPoUDMLI2Xw9kAL":{"n":"#065","t":"Instant Karma! (We All Shine On)","a":"John Lennon, Yoko Ono","y":"1970"},"2RlgNHKcydI9sayD2Df2xp":{"n":"#066","t":"Mr. Blue Sky","a":"Electric Light Orchestra","y":"1977","b":"הבחירה של יובל"},"4wswaG5vmNINMZcVBsAyBP":{"n":"#067","t":"Got My Mind Set On You","a":"George Harrison","y":"1987"},"1TIssUACU9RF9u7dXICuN4":{"n":"#068","t":"קריית שמונה","a":"אלון עדר","y":"2018"},"76TZCvJ8GitQ2FA1q5dKu0":{"n":"#069","t":"The Boxer","a":"Simon & Garfunkel","y":"1969"},"5MMnwYs0hIxkENRsbkWJ2G":{"n":"#070","t":"Smoke on the Water","a":"Deep Purple","y":"1972"},"7xGOvQukPKKQVLiJOPSmt0":{"n":"#071","t":"Don't Let the Sun Go Down on Me","a":"George Michael, Elton John","y":"1991"},"0RZsGLJGovonnUdW2STs23":{"n":"#072","t":"Modern Love","a":"גבע אלון","y":"2007"},"1EJb0ePoWk90Zt5PX04kIA":{"n":"#073","t":"שבלול","a":"אריק איינשטיין ושלום חנוך","y":"1970","b":"הבחירה של שי ויונתן","it":1133158972,"q":"Shablul Arik Einstein Shalom Hanoch"},"1SlIyoYUDxrqBFN2HjMhtx":{"n":"#074","t":"חללית","a":"גזוז","y":"1979"},"2Bxt2qamL6iu0XN0Td484J":{"n":"#075","t":"Virtual Insanity","a":"Jamiroquai","y":"1996"},"7mjSHL2Eb0kAwiKbvNNyD9":{"n":"#076","t":"Wild World","a":"Cat Stevens","y":"1970"},"7wWnLZbXftKCVjPTe0vhGV":{"n":"#077","t":"שיר של יום חולין","a":"מאור כהן","y":"2008"},"4GaQV0ZNssnTARqe5FLuaX":{"n":"#078","t":"אחיזה אחרת","a":"נרקיס רעם","y":"2024"},"0pNeVovbiZHkulpGeOx1Gj":{"n":"#079","t":"Something","a":"The Beatles","y":"1969"},"13toFl1UwJPsRxDiD9jgtn":{"n":"#080","t":"As","a":"Stevie Wonder","y":"1976","b":"הבחירה של עמית"},"6ClLC1FYoL8orfOrcknQkk":{"n":"#081","t":"מה לעשות עם הזאב","a":"עלמה גוב","y":"2023"},"6tZdL3Zp8JgrfDbsSeSV1S":{"n":"#082","t":"You Really Got Me","a":"The Kinks","y":"1964"},"3ZE3wv8V3w2T2f7nOCjV0N":{"n":"#083","t":"Life on Mars?","a":"David Bowie","y":"1971"},"7if7uYvY9XRosPrnPnMCgh":{"n":"#084","t":"מביאה הכל","a":"שלום חנוך","y":"1992"},"23l1kVpqMVREiwU1YAlcr4":{"n":"#085","t":"I Guess That's Why They Call It the Blues","a":"Elton John","y":"1983"},"0kwQ9GfAVrFAFO2JN93Fht":{"n":"#086","t":"יום רודף יום","a":"שמוליק קראוס","y":"2003"},"7DD7eSuYSC5xk2ArU62esN":{"n":"#087","t":"Help!","a":"The Beatles","y":"1965"},"2ctvdKmETyOzPb2GiJJT53":{"n":"#088","t":"Breathe (In the Air)","a":"Pink Floyd","y":"1973"},"0dgvPQkNyJ75mJcyfVmFkz":{"n":"#089","t":"The Big Medley","a":"Dream Theater","y":"1995"},"7rZgjaq5k1A4tRuP1T4igw":{"n":"#090","t":"לילות של ירח מלא","a":"גבע אלון","y":"2024","b":"הבחירה של אלונה ועידו"},"3qT4bUD1MaWpGrTwcvguhb":{"n":"#091","t":"Black Dog","a":"Led Zeppelin","y":"1971"},"7dSCxR4LqkmxoBrq9MzVSD":{"n":"#092","t":"Psycho Killer","a":"Talking Heads","y":"1977"},"0GegHVxeozw3rdjte45Bfx":{"n":"#093","t":"White Winter Hymnal","a":"Fleet Foxes","y":"2008"},"39CFOvYse9fcMhIwyS73Fl":{"n":"#094","t":"Into My Arms","a":"Nick Cave","y":"1997"},"44AyOl4qVkzS48vBsbNXaC":{"n":"#095","t":"Can’t Help Falling in Love","a":"Elvis Presley","y":"1961"},"4lr2LJ2djA0pxa1wDjRJj4":{"n":"#096","t":"Uncle Albert/ Admiral Hasley","a":"Paul McCartney","y":"1971","b":"הבחירה של נטע","q":"Uncle Albert Admiral Halsey"},"7yURqvqri63s44KtRJQ5oW":{"n":"#097","t":"מאה מדרגות","a":"יואב גלוסמן","y":"2019","q":"מאה מדרגות יוגב גלוסמן"},"0PNt5WTw092eED0ru9SuIp":{"n":"#099","t":"Romeo and Juliet","a":"Dire Straits","y":"1980"},"30FURVTCpbKyykjSEQzGkH":{"n":"#100","t":"Back to Black","a":"Amy Winehouse","y":"2006"},"4XM1m6Un7ynOon04DQaDEC":{"n":"#101","t":"זאת שמעל לכל המצופה","a":"הגשש החיוור","y":"1967","b":"הבחירה של עומר"},"2grjqo0Frpf2okIBiifQKs":{"n":"#102","t":"September","a":"Earth, Wind & Fire","y":"1978"},"794ZQ6rn62oYZkzgJONjnJ":{"n":"#103","t":"במקום כל זה","a":"יוני רכטר","y":"2003"},"00pGaOhIq27ToaysOlbIGW":{"n":"#104","t":"That’s All","a":"Genesis","y":"1983"},"3RkQ3UwOyPqpIiIvGVewuU":{"n":"#105","t":"Mr. Tambourine Man","a":"Bob Dylan","y":"1965"},"5s2AXonKLSb1TFY0DWjri2":{"n":"#106","t":"אל תשאלי אם אני אוהב","a":"דויד ברוזה","y":"1999"},"1cuclT4cacekr88IvVtCpz":{"n":"#107","t":"Woke Up This Morning","a":"Alabama 3","y":"1997"},"0G8ooolx3x5DNkKkcZ19zp":{"n":"#108","t":"שוב היא כאן","a":"יוני רכטר","y":"1979"},"7MjRtWS2teufvOiMM0BARZ":{"n":"#109","t":"Nearly Forgot My Broken Heart","a":"Chris Cornell","y":"2015"},"2PzU4IB8Dr6mxV3lHuaG34":{"n":"#110","t":"(I Can't Get No) Satisfaction","a":"The Rolling Stones","y":"1965"},"2cHbN7OosXb4pA20G9Jcyg":{"n":"#111","t":"Live and Let Die","a":"Paul McCartney & Wings","y":"1973"},"0iS8LlGRdYp6dtSs4jhWRB":{"n":"#112","t":"The Call","a":"TheAngelcy","y":"2014"},"2LXISHBkx8FyoxCBkckh19":{"n":"#113","t":"Do It Again","a":"Steely Dan","y":"1972"},"389QX9Q1eUOEZ19vtzzI9O":{"n":"#114","t":"While My Guitar Gently Weeps","a":"The Beatles","y":"1968","b":"הבחירה של שקד ודולב"},"60OjE9IcLuQp4HmUQaUVGS":{"n":"#115","t":"ככה היא באמצע","a":"כוורת","y":"1975"},"63CHa6rmamv9OsehkRD8oz":{"n":"#116","t":"Against All Odds","a":"Phil Collins","y":"1984"},"5vKkaZHPzuqQheytfKuXzp":{"n":"#117","t":"Circle of Life","a":"Elton John","y":"1994"},"7FXj7Qg3YorUxdrzvrcY25":{"n":"#118","t":"Fly Me To The Moon","a":"Frank Sinatra","y":"1964"},"5ONuwMIXAukbMNQCCSjjm0":{"n":"#119","t":"You've Got a Friend","a":"James Taylor","y":"1971"},"1QFNF3quXkux7v4RbWfaaF":{"n":"#120","t":"Lately","a":"Stevie Wonder","y":"1980"},"6iOyjR2LuylerCDW6Qgcko":{"n":"#121","t":"הסיפור על האיש הירוק","a":"הכבש השישה עשר","y":"1978"},"0J5Fulr9Br572FMsQdHibH":{"n":"#122","t":"נערה במשקפיים","a":"גידי גוב","y":"1991"},"0ObrXLrfrqJUNc8RfmIBHP":{"n":"#123","t":"God Only Knows","a":"The Beach Boys","y":"1966"},"2a2mC1i74ms7k1VKBjECKp":{"n":"#124","t":"אני אוהב אותך היום","a":"אריק איינשטיין","y":"1974"},"5Ds0VGkTSQ1jf4KzLUpZPb":{"n":"#125","t":"Change the World","a":"Eric Clapton","y":"1996"},"38zsOOcu31XbbYj9BIPUF1":{"n":"#126","t":"Your Song","a":"Elton John","y":"1970","b":"הבחירה של יובל"},"4aZoapkatOWWaOkSGsaaLl":{"n":"#127","t":"גרה בשנקין","a":"מנגו","y":"1988"},"60ifqqPhbselSwXyGrGyMK":{"n":"#128","t":"Soldier of Fortune","a":"Deep Purple","y":"1974"},"5HNCy40Ni5BZJFw1TKzRsC":{"n":"#129","t":"Comfortably Numb","a":"Pink Floyd","y":"1979"},"7snQQk1zcKl8gZ92AnueZW":{"n":"#130","t":"Sweet Child o' Mine","a":"Guns N'Roses","y":"1987"},"3OOGxEZI9DSLfJEBA9h2Ov":{"n":"#131","t":"כל דבר קט","a":"אלון אולארצ'יק","y":"1993"},"0ESIjVxnDnCDaTPo6sStHm":{"n":"#132","t":"Till There Was You","a":"The Beatles","y":"1963","b":"הבחירה של עמית"},"4YxdEKlXLBJgAWHhmvjcuX":{"n":"#133","t":"עיר קטנה","a":"יהודית רביץ","y":"2007"},"0nJgIDMnqVuouCgnW8ebOR":{"n":"#134","t":"לא ידעתי שתלכי ממני","a":"מתי כספי","y":"1976"},"1U0ryjeAFtS8EHKyZuFxfh":{"n":"#135","t":"Saltwater","a":"Julian Lennon","y":"1991"},"4N0TP4Rmj6QQezWV88ARNJ":{"n":"#136","t":"Superstition","a":"Stevie Wonder","y":"1972"},"5e9TFTbltYBg2xThimr0rU":{"n":"#137","t":"The Chain","a":"Fleetwood Mac","y":"1977"},"4dkoqJrP0L8FXftrMZongF":{"n":"#138","t":"Across the Universe","a":"The Beatles","y":"1969","b":"הבחירה של אלונה ועידו"},"1mSClObliRtgPVT399COQH":{"n":"#139","t":"Under Pressure","a":"Queen and David Bowie","y":"1982"},"4jxO8dSs6Wr9zmlwfajIgk":{"n":"#140","t":"Blowin’ in The Wind","a":"Bob Dylan","y":"1962"},"6PypGyiu0Y2lCDBN1XZEnP":{"n":"#141","t":"Everybody Hurts","a":"R.E.M.","y":"1992"},"4FBiGgoJjiy7lQqD7PzRSZ":{"n":"#142","t":"שמש שמש","a":"אריאל זילבר","y":"1983"},"5phbwzg5d2MqNAoc0435Zu":{"n":"#143","t":"Layla (Unplugged)","a":"Eric Clapton","y":"1992"},"2co8fDyaVmxv8xruQWORnC":{"n":"#144","t":"Road to Nowhere","a":"Talking Heads","y":"1985"},"2Q684K3NdcN9zWWnIYffDC":{"n":"#145","t":"מותק את אצלי בראש","a":"שלומי שבן","y":"2007"},"2lnQcP5hr4RKR63TFvnI4k":{"n":"#146","t":"Overjoyed","a":"Stevie Wonder","y":"1985"},"3xGJuHvSxFJxxYlHj5BIoT":{"n":"#147","t":"Young Lust","a":"Pink Floyd","y":"1979"},"3mXexrmtPJ1KdWN37rYePx":{"n":"#148","t":"I Get Around","a":"The Beach Boys","y":"1964"},"3pRaLNL3b8x5uBOcsgvdqM":{"n":"#149","t":"Hallelujah","a":"Jeff Buckley","y":"1994"},"1ABegtCPBMMJaMpfDyATjE":{"n":"#150","t":"Birthday","a":"The Beatles","y":"1968"},"1x6qb7y5GKwWcNHaUgKoo9":{"n":"#004","t":"Always","a":"Paul McCartney","y":"2012"},"6sVqehqlRry0goIDS0D0IZ":{"n":"#098","t":"Run of the Mill","a":"George Harrison","y":"1970"}};
+
+      // Hebrew <-> English & spelling aliases for Israeli artists on iTunes / Deezer
+      const ARTIST_ALIASES = {
+        'חוה אלברשטיין': ['חווה אלברשטיין', 'Chava Alberstein'],
+        'גבע אלון': ['Geva Alon'],
+        'הגשש החיוור': ['הגשש החיור', 'HaGashash HaHiver', 'Gashash'],
+        'קורין אלאל': ['Corinne Allal'],
+        'אביתר בנאי': ['Eviatar Banai'],
+        'יצחק קלפטר': ['Yitzhak Klepter', 'Itzhak Klepter'],
+        'הכבש השישה עשר': ['הכבש הששה עשר', 'HaKeves HaShisha Asar'],
+        'תומר ישעיהו': ['Tomer Yeshayahu'],
+        'יוגב גלוסמן': ['iogi', 'Yogev Glusman'],
+        'יואב גלוסמן': ['יוגב גלוסמן', 'iogi', 'Yogev Glusman'],
+        'נינט טייב': ['Ninet Tayeb', 'Ninet'],
+        'אריק איינשטיין': ['אריק אינשטיין', 'Arik Einstein'],
+        'שלום חנוך': ['Shalom Hanoch'],
+        'נונו': ['Nunu', 'NUNU'],
+        'רוקפור': ['Rockfour'],
+        'יהודית רביץ': ['Yehudit Ravitz'],
+        'הדורבנים': ['HaDorbanim'],
+        'מתי כספי': ['Matti Caspi'],
+        'דני סנדרסון': ['Danny Sanderson'],
+        'אלון עדר': ['Alon Eder'],
+        'גזוז': ['Gazoz'],
+        'מאור כהן': ['Maor Cohen'],
+        'נרקיס רעם': ['Narkis Raam'],
+        'עלמה גוב': ['Alma Gov'],
+        'שמוליק קראוס': ['Shmulik Kraus'],
+        'יוני רכטר': ['Yoni Rechter'],
+        'דויד ברוזה': ['דוד ברוזה', 'David Broza'],
+        'כוורת': ['Kaveret'],
+        'גידי גוב': ['Gidi Gov'],
+        'מנגו': ['Mango'],
+        "אלון אולארצ'יק": ["אלון אולארציק", "Alon Oleartchik"],
+        'אריאל זילבר': ['Ariel Zilber'],
+        'שלומי שבן': ['Shlomi Shaban']
+      };
+
+      // Normalize Hebrew & Latin text for accurate artist/title matching
       function normalizeText(str) {
         if (!str || typeof str !== 'string') return '';
         return str
@@ -688,9 +742,40 @@
           .replace(/[\u0591-\u05C7]/g, '') // strip Hebrew niqqud
           .replace(/וו/g, 'ו')
           .replace(/יי/g, 'י')
+          .replace(/אישה/g, 'אשה')
           .replace(/[^\u0590-\u05FFa-z0-9\s]/g, ' ')
           .replace(/\s+/g, ' ')
           .trim();
+      }
+
+      // Build all accepted artist variants (split multi-artists + Hebrew/English aliases)
+      function getArtistVariants(artistStr) {
+        if (!artistStr) return [];
+        const rawList = [artistStr.trim()];
+        const parts = artistStr.split(/\s*(?:,|&|\band\b|\bו(?=\S))\s*/i).map(function (p) { return p.trim(); }).filter(Boolean);
+        parts.forEach(function (p) {
+          if (rawList.indexOf(p) === -1) rawList.push(p);
+        });
+        const expanded = rawList.slice();
+        rawList.forEach(function (name) {
+          const aliases = ARTIST_ALIASES[name];
+          if (aliases) {
+            aliases.forEach(function (al) {
+              if (expanded.indexOf(al) === -1) expanded.push(al);
+            });
+          }
+          // Also check normalized key match
+          const nName = normalizeText(name);
+          Object.keys(ARTIST_ALIASES).forEach(function (k) {
+            if (normalizeText(k) === nName) {
+              if (expanded.indexOf(k) === -1) expanded.push(k);
+              ARTIST_ALIASES[k].forEach(function (al) {
+                if (expanded.indexOf(al) === -1) expanded.push(al);
+              });
+            }
+          });
+        });
+        return expanded;
       }
 
       function scoreCandidate(candTitle, candArtist, targetTitle, targetArtist) {
@@ -698,36 +783,61 @@
         const nCandTitle = normalizeText(candTitle);
         const nTargetTitle = normalizeText(targetTitle);
         const nCandArtist = normalizeText(candArtist);
-        const nTargetArtist = normalizeText(targetArtist);
+        const variants = getArtistVariants(targetArtist);
+        const isCast = /\bcast\b/i.test(targetArtist || '');
 
-        if (nTargetArtist && nCandArtist) {
-          if (nCandArtist === nTargetArtist) {
-            score += 120;
-          } else if (nCandArtist.includes(nTargetArtist) || nTargetArtist.includes(nCandArtist)) {
-            score += 85;
-          } else {
-            const targetWords = nTargetArtist.split(' ').filter(function (w) { return w.length > 1; });
-            const matchedWords = targetWords.filter(function (w) { return nCandArtist.includes(w); });
-            if (targetWords.length > 0 && matchedWords.length > 0) {
-              score += Math.round((matchedWords.length / targetWords.length) * 70);
+        if (variants.length > 0 && nCandArtist) {
+          let bestArtistScore = -60;
+          for (let i = 0; i < variants.length; i++) {
+            const nVar = normalizeText(variants[i]);
+            if (!nVar) continue;
+            if (nCandArtist === nVar) {
+              bestArtistScore = Math.max(bestArtistScore, 140);
+            } else if (nCandArtist.includes(nVar) || nVar.includes(nCandArtist)) {
+              bestArtistScore = Math.max(bestArtistScore, 100);
             } else {
-              score -= 40; // penalize wrong artist / cover version
+              const words = nVar.split(' ').filter(function (w) { return w.length > 1; });
+              const matched = words.filter(function (w) { return nCandArtist.includes(w); });
+              if (words.length > 0 && matched.length === words.length) {
+                bestArtistScore = Math.max(bestArtistScore, 95);
+              } else if (words.length > 0 && matched.length > 0) {
+                bestArtistScore = Math.max(bestArtistScore, Math.round((matched.length / words.length) * 65));
+              }
             }
           }
+          // For soundtrack cast recordings (e.g. Les Miserables / Moulin Rouge), don't heavily penalize individual actor credits
+          if (isCast && bestArtistScore < 0) {
+            bestArtistScore = 10;
+          }
+          score += bestArtistScore;
         }
 
         if (nTargetTitle && nCandTitle) {
           if (nCandTitle === nTargetTitle) {
-            score += 50;
+            score += 60;
           } else if (nCandTitle.includes(nTargetTitle) || nTargetTitle.includes(nCandTitle)) {
-            score += 30;
+            score += 35;
+          } else {
+            const tWords = nTargetTitle.split(' ').filter(function (w) { return w.length > 1; });
+            const tMatched = tWords.filter(function (w) { return nCandTitle.includes(w); });
+            if (tWords.length > 0 && tMatched.length > 0) {
+              score += Math.round((tMatched.length / tWords.length) * 30);
+            } else {
+              score -= 80; // penalize completely different song title (e.g. another track on the same album)
+            }
           }
+        }
+
+        // Slightly penalize karaoke / tribute / instrumental covers unless requested
+        if (/(karaoke|tribute|instrumental|lullaby|piano version|cover)/i.test(candTitle + ' ' + candArtist) &&
+            !/(karaoke|tribute|instrumental|unplugged)/i.test(targetTitle + ' ' + targetArtist)) {
+          score -= 50;
         }
 
         return score;
       }
 
-      // Fetch exact artist, year, and optional direct Spotify preview via Microlink OG metadata
+      // Fetch exact artist, year, and optional direct Spotify preview via Microlink OG metadata (for non-catalog QRs)
       async function fetchSpotifyMetadataViaMicrolink(spotifyUrl) {
         const result = { title: '', artist: '', year: '', coverUrl: '', previewUrl: '' };
         try {
@@ -744,7 +854,6 @@
             result.previewUrl = data.audio.url.replace(/^http:\/\//i, 'https://');
           }
 
-          // Parse Spotify og:title (e.g. "היי רות - song and lyrics by חווה אלברשטיין | Spotify")
           if (typeof data.title === 'string') {
             const cleanedTitle = data.title.replace(/\s*\|\s*Spotify$/i, '').trim();
             const byMatch = cleanedTitle.match(/^(.+?)\s*-\s*(?:song(?:\s+and\s+lyrics)?|שיר(?:\s+ומילים)?)\s+(?:by|מאת)\s+(.+)$/i);
@@ -756,7 +865,6 @@
             }
           }
 
-          // Parse Spotify og:description (e.g. "Chava Alberstein · Song · 1978" or "Listen to ... on Spotify. Artist · Song · 1978.")
           if (typeof data.description === 'string') {
             const desc = data.description.replace(/^Listen to .+? on Spotify\.\s*/i, '').trim();
             const parts = desc.split(/\s*[·•]\s*/);
@@ -775,7 +883,7 @@
             result.artist = data.author.trim();
           }
         } catch (e) {
-          // ignore and try next source
+          // ignore
         }
         return result;
       }
@@ -820,11 +928,43 @@
         return result;
       }
 
-      // Search iTunes (IL then US) using title + artist and pick the best artist-matched 30s preview
-      async function searchItunesTrack(targetTitle, targetArtist, country) {
-        const queryTerm = targetArtist ? (targetTitle + ' ' + targetArtist) : targetTitle;
+      // Direct iTunes lookup by exact Track ID (100% unambiguous preview)
+      async function lookupItunesById(itunesId) {
+        if (!itunesId) return null;
+        const countries = ['il', 'us'];
+        for (let i = 0; i < countries.length; i++) {
+          const url = 'https://itunes.apple.com/lookup?id=' + encodeURIComponent(String(itunesId)) + '&country=' + countries[i];
+          try {
+            const data = await fetchJsonp(url, 'callback');
+            if (data && Array.isArray(data.results) && data.results.length > 0) {
+              const match = data.results.find(function (item) {
+                return item && typeof item.previewUrl === 'string' && item.previewUrl.startsWith('http');
+              });
+              if (match) {
+                const cover = typeof match.artworkUrl100 === 'string'
+                  ? match.artworkUrl100.replace(/^http:\/\//i, 'https://').replace('100x100bb', '600x600bb')
+                  : '';
+                return {
+                  previewUrl: match.previewUrl.replace(/^http:\/\//i, 'https://'),
+                  title: match.trackName || '',
+                  artist: match.artistName || '',
+                  year: typeof match.releaseDate === 'string' && match.releaseDate.length >= 4 ? match.releaseDate.slice(0, 4) : '',
+                  coverUrl: cover,
+                  score: 999
+                };
+              }
+            }
+          } catch (e) {
+            // try next storefront
+          }
+        }
+        return null;
+      }
+
+      // Search iTunes (IL or US) with custom queryTerm, scored against authoritative targetTitle + targetArtist
+      async function searchItunesTrack(queryTerm, targetTitle, targetArtist, country) {
         const encoded = encodeURIComponent(queryTerm);
-        const url = 'https://itunes.apple.com/search?term=' + encoded + '&entity=song&limit=10&country=' + country;
+        const url = 'https://itunes.apple.com/search?term=' + encoded + '&entity=song&limit=12&country=' + country;
         try {
           const data = await fetchJsonp(url, 'callback');
           if (data && Array.isArray(data.results)) {
@@ -839,10 +979,6 @@
               });
               const match = valid[0];
               const bestScore = scoreCandidate(match.trackName || '', match.artistName || '', targetTitle, targetArtist);
-              // If we know the exact artist and bestScore is negative, let fallback try other stores first
-              if (targetArtist && bestScore < 0) {
-                return { fallbackCandidate: match, score: bestScore };
-              }
               const year = typeof match.releaseDate === 'string' && match.releaseDate.length >= 4
                 ? match.releaseDate.slice(0, 4)
                 : '';
@@ -860,16 +996,15 @@
             }
           }
         } catch (e) {
-          // fallback next
+          // ignore
         }
         return null;
       }
 
-      // Search Deezer via JSONP using title + artist with artist-match scoring
-      async function searchDeezerTrack(targetTitle, targetArtist) {
-        const queryTerm = targetArtist ? (targetTitle + ' ' + targetArtist) : targetTitle;
+      // Search Deezer via JSONP with custom queryTerm, scored against authoritative targetTitle + targetArtist
+      async function searchDeezerTrack(queryTerm, targetTitle, targetArtist) {
         const encoded = encodeURIComponent(queryTerm);
-        const url = 'https://api.deezer.com/search/track?q=' + encoded + '&limit=10&output=jsonp';
+        const url = 'https://api.deezer.com/search/track?q=' + encoded + '&limit=12&output=jsonp';
         try {
           const data = await fetchJsonp(url, 'callback');
           if (data && Array.isArray(data.data)) {
@@ -883,24 +1018,15 @@
                 return sb - sa;
               });
               const match = valid[0];
-              let year = '';
-              if (match.album && match.album.id) {
-                try {
-                  const albumData = await fetchJsonp('https://api.deezer.com/album/' + match.album.id + '?output=jsonp', 'callback');
-                  if (albumData && typeof albumData.release_date === 'string' && albumData.release_date.length >= 4) {
-                    year = albumData.release_date.slice(0, 4);
-                  }
-                } catch (albumErr) {
-                  // ignore album lookup error
-                }
-              }
+              const bestScore = scoreCandidate(match.title || '', (match.artist && match.artist.name) || '', targetTitle, targetArtist);
               const cover = (match.album && (match.album.cover_xl || match.album.cover_big || match.album.cover_medium)) || '';
               return {
                 previewUrl: match.preview.replace(/^http:\/\//i, 'https://'),
                 title: match.title || targetTitle,
                 artist: (match.artist && match.artist.name) || targetArtist || '',
-                year: year,
-                coverUrl: cover ? cover.replace(/^http:\/\//i, 'https://') : ''
+                year: '',
+                coverUrl: cover ? cover.replace(/^http:\/\//i, 'https://') : '',
+                score: bestScore
               };
             }
           }
@@ -910,18 +1036,91 @@
         return null;
       }
 
-      // Resolve Spotify Track ID -> exact Spotify artist & metadata -> exact recording 30s audio preview
+      // Find the exact-artist audio preview across iTunes IL, iTunes US, Deezer, and English/Hebrew aliases
+      async function findBestPreview(targetTitle, targetArtist, customQuery) {
+        const variants = getArtistVariants(targetArtist);
+        const primaryQuery = customQuery || (targetArtist ? (targetTitle + ' ' + targetArtist) : targetTitle);
+        const STRICT_THRESHOLD = /\bcast\b/i.test(targetArtist || '') ? 35 : 70;
+        let bestOverall = null;
+
+        function consider(cand) {
+          if (!cand || !cand.previewUrl) return false;
+          if (!bestOverall || cand.score > bestOverall.score) {
+            bestOverall = cand;
+          }
+          return cand.score >= STRICT_THRESHOLD;
+        }
+
+        // Pass 1: iTunes IL -> iTunes US -> Deezer with primary query
+        if (consider(await searchItunesTrack(primaryQuery, targetTitle, targetArtist, 'il'))) return bestOverall;
+        if (consider(await searchItunesTrack(primaryQuery, targetTitle, targetArtist, 'us'))) return bestOverall;
+        if (consider(await searchDeezerTrack(primaryQuery, targetTitle, targetArtist))) return bestOverall;
+
+        // Pass 2: Try English / alternate artist aliases (e.g. Geva Alon, Chava Alberstein, iogi, HaGashash HaHiver)
+        for (let i = 1; i < variants.length; i++) {
+          const altArtist = variants[i];
+          const altQuery = (customQuery ? customQuery : targetTitle) + ' ' + altArtist;
+          if (consider(await searchItunesTrack(altQuery, targetTitle, targetArtist, 'il'))) return bestOverall;
+          if (consider(await searchItunesTrack(altQuery, targetTitle, targetArtist, 'us'))) return bestOverall;
+          if (consider(await searchDeezerTrack(altQuery, targetTitle, targetArtist))) return bestOverall;
+        }
+
+        // Pass 3: Title-only search on iTunes IL & Deezer (still scored strictly by targetArtist!)
+        const titleOnly = customQuery || targetTitle;
+        if (consider(await searchItunesTrack(titleOnly, targetTitle, targetArtist, 'il'))) return bestOverall;
+        if (consider(await searchDeezerTrack(titleOnly, targetTitle, targetArtist))) return bestOverall;
+
+        return bestOverall;
+      }
+
+      // Resolve Spotify Track ID -> authoritative 150-card catalog (or live fallback) -> exact 30s audio preview
       async function resolveTrackData(trackId) {
         const spotifyUrl = 'https://open.spotify.com/track/' + trackId;
         const oembedUrl = 'https://open.spotify.com/oembed?url=' + encodeURIComponent(spotifyUrl);
+        const card = CARD_CATALOG[trackId] || null;
 
+        // FAST & EXACT PATH: Track is in the final 150-card catalog!
+        if (card) {
+          const [oembedRes, directItunesMatch] = await Promise.all([
+            fetch(oembedUrl).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }),
+            card.it ? lookupItunesById(card.it) : Promise.resolve(null)
+          ]);
+          const previewMatch = directItunesMatch || (await findBestPreview(card.t, card.a, card.q || ''));
+
+          const spotifyCover = (oembedRes && typeof oembedRes.thumbnail_url === 'string') ? oembedRes.thumbnail_url : '';
+          let finalPreview = previewMatch && previewMatch.previewUrl ? previewMatch.previewUrl : '';
+          let finalCover = spotifyCover || (previewMatch && previewMatch.coverUrl) || '';
+
+          // If artist match score was low or missing, also check Spotify embed direct audio preview
+          if (!finalPreview || (previewMatch && previewMatch.score < 50)) {
+            const embedRes = await fetchSpotifyEmbedMetadata(trackId);
+            if (embedRes && embedRes.previewUrl) {
+              finalPreview = embedRes.previewUrl;
+              if (!finalCover && embedRes.coverUrl) finalCover = embedRes.coverUrl;
+            }
+          }
+
+          if (!finalPreview) {
+            throw new Error('לא נמצאה תצוגה מקדימה זמינה לשיר זה');
+          }
+
+          return {
+            previewUrl: finalPreview,
+            title: card.t,
+            artist: card.a,
+            year: card.y,
+            badge: card.b || '',
+            coverUrl: finalCover
+          };
+        }
+
+        // GENERIC FALLBACK (if a non-catalog Spotify QR is ever scanned)
         let spotifyTitle = '';
         let spotifyArtist = '';
         let spotifyYear = '';
         let spotifyCover = '';
         let directPreviewUrl = '';
 
-        // Run Spotify oEmbed + Microlink in parallel for fast title + exact artist lookup
         const [oembedRes, microlinkRes] = await Promise.all([
           fetch(oembedUrl).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }),
           fetchSpotifyMetadataViaMicrolink(spotifyUrl)
@@ -933,7 +1132,6 @@
         if (oembedRes && typeof oembedRes.thumbnail_url === 'string') {
           spotifyCover = oembedRes.thumbnail_url;
         }
-
         if (microlinkRes) {
           if (!spotifyTitle && microlinkRes.title) spotifyTitle = microlinkRes.title;
           if (microlinkRes.artist) spotifyArtist = microlinkRes.artist;
@@ -942,7 +1140,6 @@
           if (microlinkRes.previewUrl) directPreviewUrl = microlinkRes.previewUrl;
         }
 
-        // If artist or direct Spotify preview is still missing, try Spotify's embed page JSON
         if (!directPreviewUrl && (!spotifyArtist || !spotifyYear)) {
           const embedRes = await fetchSpotifyEmbedMetadata(trackId);
           if (embedRes) {
@@ -958,49 +1155,18 @@
           throw new Error('לא ניתן היה לקרוא את פרטי השיר מספוטיפיי');
         }
 
-        // If Spotify itself gave us the exact 30s MP3 preview URL, use it directly!
         if (directPreviewUrl) {
           return {
             previewUrl: directPreviewUrl,
             title: spotifyTitle,
             artist: spotifyArtist || 'לא ידוע',
             year: spotifyYear || '—',
+            badge: '',
             coverUrl: spotifyCover || ''
           };
         }
 
-        // Otherwise search iTunes (IL then US) and Deezer WITH exact artist name so covers don't mismatch
-        let fallbackMatch = null;
-        let resolved = await searchItunesTrack(spotifyTitle, spotifyArtist, 'il');
-        if (resolved && resolved.fallbackCandidate) {
-          fallbackMatch = resolved.fallbackCandidate;
-          resolved = null;
-        }
-        if (!resolved) {
-          const usRes = await searchItunesTrack(spotifyTitle, spotifyArtist, 'us');
-          if (usRes && usRes.fallbackCandidate) {
-            if (!fallbackMatch) fallbackMatch = usRes.fallbackCandidate;
-          } else {
-            resolved = usRes;
-          }
-        }
-        if (!resolved) {
-          resolved = await searchDeezerTrack(spotifyTitle, spotifyArtist);
-        }
-        // Final fallback: title-only search on iTunes IL if artist-filtered search returned nothing
-        if (!resolved && spotifyArtist) {
-          resolved = await searchItunesTrack(spotifyTitle, '', 'il');
-        }
-        if (!resolved && fallbackMatch) {
-          resolved = {
-            previewUrl: fallbackMatch.previewUrl.replace(/^http:\/\//i, 'https://'),
-            title: fallbackMatch.trackName || spotifyTitle,
-            artist: fallbackMatch.artistName || spotifyArtist || '',
-            year: typeof fallbackMatch.releaseDate === 'string' && fallbackMatch.releaseDate.length >= 4 ? fallbackMatch.releaseDate.slice(0, 4) : '',
-            coverUrl: typeof fallbackMatch.artworkUrl100 === 'string' ? fallbackMatch.artworkUrl100.replace(/^http:\/\//i, 'https://').replace('100x100bb', '600x600bb') : ''
-          };
-        }
-
+        const resolved = await findBestPreview(spotifyTitle, spotifyArtist, '');
         if (!resolved || !resolved.previewUrl) {
           throw new Error('לא נמצאה תצוגה מקדימה זמינה לשיר זה');
         }
@@ -1010,6 +1176,7 @@
           title: spotifyTitle || resolved.title,
           artist: spotifyArtist || resolved.artist || 'לא ידוע',
           year: spotifyYear || resolved.year || '—',
+          badge: '',
           coverUrl: spotifyCover || resolved.coverUrl || ''
         };
       }
@@ -1042,6 +1209,7 @@
             title: trackData.title,
             artist: trackData.artist,
             year: trackData.year,
+            badge: trackData.badge || '',
             coverUrl: trackData.coverUrl
           };
           state.isRevealed = false;
